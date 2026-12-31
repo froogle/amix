@@ -1,9 +1,7 @@
-# make            build the Amiga program
 # make test T=... build and run the given host tests
-# make check      everything: host tests, Amiga build
+# make check      everything there is so far: the host tests
 
 CC_HOST  = gcc
-CC_AMIGA = m68k-amigaos-gcc
 WARN     = -std=gnu11 -Wall -Wextra -Wno-pointer-sign
 HOST_FLAGS = $(WARN) -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=all -Isrc -Itests
 

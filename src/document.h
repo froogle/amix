@@ -32,7 +32,8 @@ void edit_free(EditList *list);
 typedef struct {
     long id;
     long parent;    // index of the revision this one was made from; -1 for the first
-    long redo;      // index of the child that redo goes to, or -1
+    long redo;      // index of the newest child, which redo goes to, or -1
+    long moved_to;  // used while trimming: its new index
     Buf steps;      // each change made since the parent, one after another
     long last_step; // where the last of them begins
     Selection before, after;
@@ -89,6 +90,7 @@ bool document_change(View *view, const EditList *list, Selection *after);
 // End the current undo step.
 void document_commit(View *view);
 bool document_is_modified(const Document *doc);
+// Ends the current undo step first.
 void document_mark_saved(Document *doc);
 
 // These say false when there is nowhere to go, or no memory to go there.

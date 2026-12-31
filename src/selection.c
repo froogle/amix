@@ -51,9 +51,13 @@ void selection_add(Selection *s, Range r)
 {
     if (s->failed)
         return;
+    if (s->count >= MAX_RANGES) {
+        s->failed = true;
+        return;
+    }
     if (s->count == s->cap) {
         long cap = s->cap ? s->cap * 2 : 1;
-        Range *ranges = s->count < MAX_RANGES ? mem_resize(s->ranges, cap * sizeof *ranges) : NULL;
+        Range *ranges = mem_resize(s->ranges, cap * sizeof *ranges);
         if (!ranges) {
             s->failed = true;
             return;

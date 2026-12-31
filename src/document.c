@@ -217,46 +217,66 @@ static void revision_free(Revision *r)
     selection_free(&r->after);
 }
 
-static void drop_revision(History *h, long index)
+#define DROPPED (-1)
+
+static void drop_revision(History *h, Revision *r)
 {
-    h->bytes -= revision_size(&h->revisions[index]);
-    revision_free(&h->revisions[index]);
-    memmove(&h->revisions[index], &h->revisions[index + 1], (h->count - index - 1) * sizeof(Revision));
-    h->count--;
-    for (long i = 0; i < h->count; i++) {
-        Revision *r = &h->revisions[i];
-        if (r->parent >= index)
-            r->parent = r->parent == index ? -1 : r->parent - 1;
-        if (r->redo >= index)
-            r->redo = r->redo == index ? -1 : r->redo - 1;
-    }
-    if (h->current > index)
-        h->current--;
+    h->bytes -= revision_size(r);
+    revision_free(r);
+    r->moved_to = DROPPED;
 }
 
-static bool leads_to_current(const History *h, long index)
+static long moved(const History *h, long index)
 {
-    for (long i = h->current; i >= 0; i = h->revisions[i].parent)
-        if (i == index)
-            return true;
-    return false;
+    return index < 0 ? -1 : h->revisions[index].moved_to;
+}
+
+static void close_the_gaps(History *h)
+{
+    long kept = 0;
+    for (long i = 0; i < h->count; i++)
+        if (h->revisions[i].moved_to != DROPPED)
+            h->revisions[i].moved_to = kept++;
+    for (long i = 0; i < h->count; i++) {
+        h->revisions[i].parent = moved(h, h->revisions[i].parent);
+        h->revisions[i].redo = moved(h, h->revisions[i].redo);
+    }
+    h->current = moved(h, h->current);
+    for (long i = 0; i < h->count; i++)
+        if (h->revisions[i].moved_to != DROPPED)
+            h->revisions[h->revisions[i].moved_to] = h->revisions[i];
+    h->count = kept;
+    for (long i = 0; i < kept; i++)
+        h->revisions[i].moved_to = 0;
 }
 
 // Called straight after a new revision, so the current one is the newest.
+// Goes well below the cap, so that it isn't needed again at the next edit.
 static void trim_history(History *h)
 {
-    // Children come after their parents, so going down never orphans one.
-    for (long i = h->count - 1; i > 0 && h->bytes > h->max_bytes; i--)
-        if (!leads_to_current(h, i))
-            drop_revision(h, i);
-    // What is left is one line. Its second revision becomes the new start.
-    while (h->bytes > h->max_bytes && h->count > 2) {
-        drop_revision(h, 0);
-        Revision *first = &h->revisions[0];
+    if (h->bytes <= h->max_bytes)
+        return;
+    long goal = h->max_bytes / 4 * 3;
+    // Side branches first. Children come after their parents, so going down
+    // never leaves one without its parent.
+    long on_path = h->current;
+    for (long i = h->count - 1; i >= 0 && h->bytes > goal; i--) {
+        if (i == on_path)
+            on_path = h->revisions[i].parent;
+        else
+            drop_revision(h, &h->revisions[i]);
+    }
+    // If that wasn't enough, one line is left. Cut it off at its old end.
+    Revision *first = &h->revisions[0];
+    for (long i = 1; i < h->current && h->bytes > goal; i++) {
+        if (h->revisions[i].moved_to == DROPPED)
+            continue;
+        drop_revision(h, first);
+        first = &h->revisions[i];
         h->bytes -= first->steps.cap;
         buf_free(&first->steps);
-        first->parent = -1;
     }
+    close_the_gaps(h);
 }
 
 static bool open_revision(History *h, const Selection *before)
@@ -343,7 +363,6 @@ static bool leave_revision(View *view)
         offset -= s.head.previous_size;
     }
     show_selection(view, &r->before);
-    h->revisions[r->parent].redo = h->current;
     h->current = r->parent;
     return true;
 }
@@ -361,7 +380,6 @@ static bool enter_revision(View *view, long index)
         offset += s.head.size;
     }
     show_selection(view, &r->after);
-    h->revisions[h->current].redo = index;
     h->current = index;
     return true;
 }
@@ -426,6 +444,8 @@ bool document_is_modified(const Document *doc)
 
 void document_mark_saved(Document *doc)
 {
+    if (doc->views)
+        document_commit(doc->views);
     doc->saved_id = doc->history.revisions[doc->history.current].id;
 }
 

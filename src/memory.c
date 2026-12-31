@@ -86,7 +86,7 @@ void buf_free(Buf *buf)
 
 const char *buf_string(Buf *buf)
 {
-    if (!buf_reserve(buf, 1))
+    if (buf->failed || !buf_reserve(buf, 1))
         return "";
     buf->data[buf->len] = '\0';
     return buf->data;

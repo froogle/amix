@@ -121,8 +121,24 @@ long text_line_of(const Text *t, long pos)
     return low;
 }
 
+// Is every character from..to one column wide, on one line?
+static bool is_plain(const Text *t, long from, long to)
+{
+    for (; from < to; from++) {
+        int c = text_at(t, from);
+        if (c == '\t' || c == '\n')
+            return false;
+    }
+    return true;
+}
+
 long text_column(Text *t, long pos, int tab_width)
 {
+    if (t->column_tab == tab_width && pos < t->column_pos && is_plain(t, pos, t->column_pos)) {
+        t->column -= t->column_pos - pos;
+        t->column_pos = pos;
+        return t->column;
+    }
     long from = text_line_start(t, text_line_of(t, pos));
     long column = 0;
     if (t->column_tab == tab_width && t->column_pos > from && t->column_pos <= pos) {
