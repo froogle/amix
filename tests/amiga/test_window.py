@@ -553,7 +553,7 @@ def run_case(job):
     texts = {"cmds": commands + "\n", "a.c": SAMPLE, "many.c": MANY_LINES, "code.c": CODE, "code.py": PYTHON, "code.s": M68K, "envarc/amix/config.toml": 'theme = "amix-light"\n', "big.c": MANY_LINES * 25}
     files = {"amix": BUILD / "amix", "drive": BUILD / "tests/drive", "helper": BUILD / "tests/helper"}
     for name, text in texts.items():
-        if name == "big.c" and "big.c" not in commands:
+        if name in ("big.c", "code.s") and name not in commands:
             continue
         files[name] = folder / f"{check.__name__}-{machine}-{name.replace('/', '-')}"
         files[name].write_text(text, "latin-1")

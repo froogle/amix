@@ -326,8 +326,8 @@ static void m68k_names(void)
         "CCCC    ###    nn ccccc",
         "size=OLD+1 more",
         "CCCC=CCC=n cccc",
-        "size    equ    (OLD + 1) more",
-        "CCCC    ###    (CCC = n( cccc",
+        "size    equ    (OLD + 1)", // vasm stops there too, with a warning
+        "CCCC    ###    (CCC c cc",
         "field   rs.w   1",
         "CCCCC   ##TT   n",
         "copy    macro  from,to",
@@ -382,6 +382,10 @@ static void m68k_rem(void)
         "  ccc",
         "erem    nop",
         "cccc    ccc",
+        "        rem",
+        "        ###",
+        "x: erem",
+        "cc cccc",
         "  nop",
         "  fff",
         "rem     nop", // only a label

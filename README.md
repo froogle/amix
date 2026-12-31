@@ -6,7 +6,7 @@ The [Helix](https://helix-editor.com) editor for the Amiga, written from scratch
 
 *amix on Workbench 3.2 in 64 colours, with [a small program in 680x0 assembly](tests/amiga/hello.s) and the theme `codecraft`.*
 
-In Helix you select first and then act: `w` selects a word and `d` deletes it, `x` selects a line and `>` indents it. You see what a key will work on before you press it. amix has the same modes and keys, and reads Helix's own theme and settings files.
+In Helix you select first and then act: `w` selects a word and `d` deletes it, `x` selects a line and `>` indents it. You see what a key will work on before you press it. amix has the same modes and keys, except for what is under [Not there](#not-there), and reads Helix's own theme and settings files.
 
 ## What it does
 
@@ -76,7 +76,7 @@ amix knows them by the name of the file. If it guesses wrong, tell it: `:set-lan
 | Python | `python` | `.py` |
 | 680x0 assembly | `m68k` | `.s` `.asm` `.i` |
 
-Assembly is read in Motorola syntax, as [vasm](http://sun.hasenbraten.de/vasm/) does by default. So what follows a blank after the operands is a comment, with or without a `;`. The instructions are those of the 68000 to 68060, the 68881 and 68882, and the 68851.
+Assembly is read in Motorola syntax, as [vasm](http://sun.hasenbraten.de/vasm/) does by default. So what follows a blank after the operands is a comment, with or without a `;`. The instructions are those of the 68000 to 68060, the 68881 and 68882, and the 68851, but for the 68851's own branches, sets and traps on a condition (such as `pbbs` and `psbs`): those are shown as macro calls.
 
 ## Settings and themes
 

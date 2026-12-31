@@ -12,7 +12,7 @@ typedef struct {
     Span around, inside;
 } Object;
 
-// Assembly has only comments.
+// Whether programs in this language can have this kind. Assembly has only comments.
 bool has_objects(const Document *doc, int kind);
 
 // The smallest one that holds pos, all of it or only the inside.

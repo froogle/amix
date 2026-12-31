@@ -265,11 +265,23 @@ static int paint_string(int at)
     return at < line_len ? paint_sign(at, SYN_STRING) : at;
 }
 
+static int end_of_decimal(int at)
+{
+    int end = skip(at, DIGIT);
+    if (char_at(end) == '.' && IS(char_at(end + 1), DIGIT))
+        end = skip(end + 1, DIGIT);
+    int exponent = char_at(end + 1) == '-' || char_at(end + 1) == '+' ? end + 2 : end + 1;
+    if ((char_at(end) == 'e' || char_at(end) == 'E') && IS(char_at(exponent), DIGIT))
+        end = skip(exponent, DIGIT);
+    return end;
+}
+
 // Where the number that starts here ends, or `at`.
 static int end_of_number(int at)
 {
-    int from = at + 1;
-    int end = from;
+    if (IS(line[at], DIGIT))
+        return end_of_decimal(at);
+    int from = at + 1, end = from;
     if (line[at] == '$')
         end = skip(from, HEX);
     else if (line[at] == '%')
@@ -278,15 +290,7 @@ static int end_of_number(int at)
     else if (line[at] == '@')
         while (char_at(end) >= '0' && char_at(end) <= '7')
             end++;
-    if (!IS(line[at], DIGIT))
-        return end > from ? end : at;
-    end = skip(at, DIGIT);
-    if (char_at(end) == '.' && IS(char_at(end + 1), DIGIT))
-        end = skip(end + 1, DIGIT);
-    int exponent = char_at(end + 1) == '-' || char_at(end + 1) == '+' ? end + 2 : end + 1;
-    if ((char_at(end) == 'e' || char_at(end) == 'E') && IS(char_at(exponent), DIGIT))
-        end = skip(exponent, DIGIT);
-    return end;
+    return end > from ? end : at;
 }
 
 // The .w of d0.w, and not the one of main.word.
@@ -338,18 +342,12 @@ static int paint_operand_part(int at, bool is_first)
     return paint_sign(at, c == ',' || c == ':' ? SYN_DELIMITER : SYN_OPERATOR);
 }
 
-// A blank ends them, but not after a comma or in brackets. What follows is a
-// comment.
+// A blank ends them, but not after a comma. What follows is a comment.
 static void paint_operands(int at)
 {
     bool is_first = true;
-    int depth = 0;
-    while (at < line_len && line[at] != ';' && (depth > 0 || !IS(line[at], SPACE))) {
-        int end = IS(line[at], SPACE) ? at + 1 : paint_operand_part(at, is_first);
-        if (line[at] == '(')
-            depth++;
-        else if (line[at] == ')')
-            depth--;
+    while (at < line_len && line[at] != ';' && !IS(line[at], SPACE)) {
+        int end = paint_operand_part(at, is_first);
         is_first = line[at] == ',';
         at = is_first ? skip(end, SPACE) : end;
     }
@@ -367,7 +365,22 @@ static int paint_file_name(int at)
 
 // ---- Lines
 
-static bool ends_rem(int at)
+// The end of the label that starts at the first thing on the line, or `at` when
+// that is no label.
+static int end_of_own_label(int at)
+{
+    int end = end_of_label(at);
+    return at == 0 || char_at(end) == ':' ? end : at;
+}
+
+static int skip_colons(int at)
+{
+    while (char_at(at) == ':')
+        at = paint_sign(at, SYN_DELIMITER);
+    return skip(at, SPACE);
+}
+
+static bool is_erem(int at)
 {
     char word[LONGEST_WORD];
     int len = in_small_letters(word, line + at, end_of_name(at) - at);
@@ -381,40 +394,35 @@ static int style_of_label(Role role)
     return role == GIVES_A_VALUE ? SYN_CONSTANT : SYN_LABEL;
 }
 
+// The instruction, directive or macro call at `at`, which ends before *end.
+static const Word *operation_at(int at, int *end)
+{
+    static const Word equals = {"=", SYN_OPERATOR, GIVES_A_VALUE}, nothing = {"", UI_TEXT, OPERANDS};
+    if (char_at(at) == '=') {
+        *end = char_at(at + 1) == '=' ? at + 2 : at + 1;
+        return &equals;
+    }
+    *end = end_of_name(at);
+    return *end > at ? find_operation(line + at, *end - at) : &nothing;
+}
+
 void highlight_m68k(LineState *state, const char *text, int len, unsigned char *to)
 {
     line = text;
     line_len = len;
     styles = to;
     paint(styles, 0, len, UI_TEXT);
-    int at = skip(0, SPACE);
+    int label = skip(0, SPACE), label_end = end_of_own_label(label);
+    int at = skip_colons(label_end);
     if (state->m68k.in_rem) {
-        state->m68k.in_rem = !ends_rem(at);
+        state->m68k.in_rem = !is_erem(label) && !is_erem(at);
         paint_comment(styles, line, 0, len); // with the blanks before it, as in a /* */ of C
         return;
     }
 
-    int label = at, label_end = end_of_label(at);
-    bool has_label = label_end > at && (at == 0 || char_at(label_end) == ':');
-    if (has_label) {
-        at = label_end;
-        while (char_at(at) == ':')
-            at = paint_sign(at, SYN_DELIMITER);
-        at = skip(at, SPACE);
-    }
-
-    static const Word equals = {"=", SYN_OPERATOR, GIVES_A_VALUE}, nothing = {"", UI_TEXT, OPERANDS};
-    const Word *operation = &nothing;
-    int end = at;
-    if (char_at(at) == '=') {
-        operation = &equals;
-        end = char_at(at + 1) == '=' ? at + 2 : at + 1;
-    } else if (end_of_name(at) > at) {
-        end = end_of_name(at);
-        operation = find_operation(line + at, end - at);
-    }
-    if (has_label)
-        paint_name(label, label_end, style_of_label(operation->role));
+    int end;
+    const Word *operation = operation_at(at, &end);
+    paint_name(label, label_end, style_of_label(operation->role));
     if (char_at(at) == '*') {
         paint_rest_as_comment(at);
         return;
@@ -427,7 +435,7 @@ void highlight_m68k(LineState *state, const char *text, int len, unsigned char *
     }
 
     at = skip(end, SPACE);
-    if (operation->role == MACRO && !has_label) {
+    if (operation->role == MACRO && label_end == label) {
         end = end_of_name(at);
         paint_name(at, end, SYN_FUNCTION_SPECIAL);
         at = end;

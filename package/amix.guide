@@ -126,7 +126,8 @@
     ( [ < " ' and such, or m for the nearest pair
     f t a     function, class or type, argument
     c T e     comment, test, entry of a list
-              (these six in C, C++ and Python)
+              (these six in C, C++ and Python; in
+              assembly only c)
 
     mm        to the matching bracket
     ms(       put ( ) round it

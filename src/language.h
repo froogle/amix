@@ -10,7 +10,7 @@ typedef struct {
     const char *name;
     const char *endings;            // of the names of its files, with spaces between
     const char *comment;            // toggled by C-c; NULL when there is none
-    const char *more_comments[3];   // longer ones a new line carries on, longest first
+    const char *more_comments[3];   // others a new line carries on; one that starts with another comes first
     int tab_width;                  // columns between tab stops
     int indent_width;               // spaces in one indent; 0 for a tab
     const char *indent_after;       // a line ending in one of these indents the next one
