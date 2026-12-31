@@ -144,12 +144,11 @@ static void get_option(const CommandLine *line)
 
 static bool is_value(const Setting *setting, const char *word)
 {
+    if (setting->kind == SETTING_CHOICE)
+        return strcmp(setting->choices[*(int *)setting->value], word) == 0;
     Buf value = {0};
     setting_write(setting, &value);
-    const char *now = buf_string(&value);
-    if (setting->kind == SETTING_CHOICE)
-        value.data[value.len - 1] = '\0'; // it is in quotes
-    bool is_same = strcmp(setting->kind == SETTING_CHOICE ? now + 1 : now, word) == 0;
+    bool is_same = strcmp(buf_string(&value), word) == 0;
     buf_free(&value);
     return is_same;
 }
@@ -165,7 +164,7 @@ static void toggle_option(const CommandLine *line)
         if (is_value(setting, line->words[i]))
             next = line->words[i + 1];
     if (setting->kind == SETTING_BOOLEAN)
-        next = is_value(setting, "true") ? "false" : "true";
+        next = *(bool *)setting->value ? "false" : "true";
     if (!next)
         show_error("Bad arguments. Use: `:toggle %s val1 val2 ...`", setting->name);
     else if (!setting_set(setting, next))
@@ -248,7 +247,7 @@ static void clear_register(const CommandLine *line)
     }
     const char *name = line->words[0];
     Values nothing = {0};
-    if (name[1])
+    if (!name[0] || name[1])
         show_error("Invalid register %s", name);
     else if (values_count(register_get(name[0])) == 0)
         show_error("Register %s not found", name);

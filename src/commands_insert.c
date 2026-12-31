@@ -198,6 +198,8 @@ static bool opens_a_block(int c)
 // The comment mark that starts the line, if a new line should carry it on.
 static const char *comment_to_continue(long line)
 {
+    if (!ed.settings.continue_comments)
+        return NULL;
     Text *t = current_text();
     const Language *language = ed.view->doc->language;
     const char *marks[] = {language->more_comments[0], language->more_comments[1], language->more_comments[2], language->comment};
@@ -276,7 +278,7 @@ void open_lines(bool below, bool continue_comments)
         bool at_top = !below && line == 0;
         long above = below ? line : line - 1;
         long place = at_top ? 0 : text_line_end(t, above);
-        const char *comment = continue_comments && ed.settings.continue_comments ? comment_to_continue(line) : NULL;
+        const char *comment = continue_comments ? comment_to_continue(line) : NULL;
         Buf indent = {0}, added = {0};
         add_same_indent(&indent, line, text_len(t));
         if (comment) {

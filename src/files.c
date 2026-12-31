@@ -346,12 +346,12 @@ bool save_document(Document *doc, const char *path, bool force)
 
 static bool rename_to(Document *doc, Buf *full_name)
 {
-    FileInfo there;
-    if (!platform_file_info(full_name->data, &there)) {
+    FileInfo there, before;
+    if (!platform_file_info(full_name->data, &there) || !platform_file_info(doc->path.data, &before)) {
         show_error("Not moved: %s", platform_problem());
         return false;
     }
-    if (there.exists) {
+    if (there.exists || already_open(full_name->data)) {
         show_error("Not moved: %s already exists", full_name->data);
         return false;
     }
@@ -363,7 +363,9 @@ static bool rename_to(Document *doc, Buf *full_name)
     doc->path = *full_name;
     *full_name = (Buf){0};
     use_language(doc, language_for(doc->path.data));
-    platform_file_info(doc->path.data, &doc->on_disk);
+    // When another program wrote it last, saving must still refuse.
+    if (memcmp(&before, &doc->on_disk, sizeof before) == 0)
+        platform_file_info(doc->path.data, &doc->on_disk);
     return true;
 }
 

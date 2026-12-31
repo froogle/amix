@@ -211,14 +211,21 @@ static void closing_buffers(void)
     after_closing(":o b.c<ret>ix<esc>:wbc<ret>", "a.txt", 1, 1);
     says(":bc nosuch<ret>", "cannot close non-existent buffers: 'nosuch'");
     says("ix<esc>:bc<ret>", "1 unsaved buffer remaining: a.txt");
-    // No memory for an empty one: it stays.
-    start();
-    press(":bc");
-    mem_fail_at = 2;
-    press("<ret>");
-    mem_fail_at = 0;
-    check(ed.view->doc && text_len(current_text()) >= 0);
-    stop();
+    // Without memory for an empty one, it stays.
+    int stayed = 0;
+    for (int nth = 1; nth < 15; nth++) {
+        start();
+        press(":bc");
+        mem_fail_at = nth;
+        press("<ret>");
+        mem_fail_at = 0;
+        bool stays = strcmp(shown(), "a.txt") == 0;
+        check(stays ? strcmp(status(), "Out of memory") == 0 : strcmp(shown(), "[scratch]") == 0);
+        check(count_buffers() == 1);
+        stayed += stays;
+        stop();
+    }
+    check(stayed > 0);
 }
 
 static void opening(void)
@@ -227,6 +234,16 @@ static void opening(void)
     says(":o a.txt:3<ret>:echo %{cursor_line} %{cursor_column}<ret>", "3 1");
     says(":o a.txt:3:2<ret>:echo %{cursor_line} %{cursor_column}<ret>", "3 2");
     says(":o a.txt:99:99<ret>:echo %{cursor_line} %{cursor_column}<ret>", "3 5");
+    // Never mind a file whose own name ends in a number, which an Amiga can't
+    // have: asking for a.txt:99 there would ask for the disk a.txt.
+    start();
+    FILE *other = fopen("a.txt:99", "wb");
+    if (other)
+        fclose(other);
+    press(":o a.txt:99:99<ret>");
+    check_text(shown(), "a.txt");
+    remove("a.txt:99");
+    stop();
     says(":o 'a b'<ret>:echo %{buffer_name}<ret>", "a b");
     after_closing(":vs b.c<ret>", "b.c", 2, 2);
     after_closing(":hs<ret>", "a.txt", 2, 1);
@@ -254,6 +271,8 @@ static void going_to_a_file(void)
     after_closing("ib.c <esc>gh<C-w>f", "b.c", 2, 2);
     after_closing("ib.c <esc>gh<C-w>F", "b.c", 2, 2);
     // From the folder of the file it is in.
+    says("%c../files/b.c<esc>gf:echo %{buffer_name}<ret>", "b.c");
+    says("%c../../build/files/b.c<esc>gf:echo %{buffer_name}<ret>", "b.c");
     start();
     platform_restore_folder();
     platform_change_folder("build");
@@ -281,6 +300,12 @@ static void reloading(void)
     check_text(marked_text(), "one\nthree\nfxy#[|o]#ur\n");
     check(document_is_modified(ed.view->doc));
     stop();
+    // A line break is one character, also when only its CR is new.
+    start();
+    put_text("a.txt", "one two\nthree\nfour\r\n");
+    press("geglvl;:rl<ret>ix<esc>:w<ret>");
+    check_text(file_text("a.txt"), "one two\nthree\nfourx\r\n");
+    stop();
     // One that isn't in any split.
     start();
     press(":vs b.c<ret>:q<ret>");
@@ -306,6 +331,23 @@ static void moving_a_file(void)
     press(":mv d.c<ret>");
     check_text(status(), "Not moved: made to fail");
     check_text(shown(), "c.py");
+    stop();
+    // What another program wrote is still not ours to write over.
+    start();
+    put_text("a.txt", "of another program\n");
+    press("ix<esc>:mv c.txt<ret>:w<ret>");
+    check_text(status(), "file modified by an external process, use :w! to overwrite");
+    check_text(file_text("c.txt"), "of another program\n");
+    stop();
+    start();
+    press("ix<esc>:mv c.txt<ret>:w<ret>");
+    check_text(file_text("c.txt"), "xone two\nthree\nfour\n");
+    stop();
+    // Nor is a name that another buffer has, on disk or not.
+    start();
+    press(":o new.txt<ret>:o a.txt<ret>:mv new.txt<ret>");
+    check_text(shown(), "a.txt");
+    check(ed.status_is_error);
     stop();
     says(":n<ret>:mv q<ret>", "Scratch buffer cannot be moved. Use :write instead");
 }
@@ -361,11 +403,13 @@ static void changing_text(void)
     says(":clear-register a<ret>", "Register a not found");
     says("y:clear-register<ret>", "All registers cleared");
     says(":clear-register ab<ret>", "Invalid register ab");
+    says(":clear-register ''<ret>", "Invalid register ");
 }
 
 static void places_and_characters(void)
 {
     says(":2<ret>:echo %{cursor_line}<ret>", "2");
+    says(":2 <ret>:echo %{cursor_line}<ret>", "2");
     says(":12<ret>:echo %{cursor_line}<ret>", "3");
     says("j:0<ret>:echo %{cursor_line}<ret>", "1");
     says(":g 2<ret>:echo %{cursor_line}<ret>", "2");
@@ -399,6 +443,7 @@ static void options(void)
     makes(":set auto-pairs false<ret>i(<esc>", "(one two\nthree\nfour\n");
     makes(":set auto-pairs false<ret>i)<left>)<esc>", "))one two\nthree\nfour\n");
     makes(":lang c<ret>i// <esc>:set continue-comments false<ret>ox<esc>", "// one two\nx\nthree\nfour\n");
+    makes(":lang c<ret>:set continue-comments false<ret>i// a<ret>b<esc>", "// a\nbone two\nthree\nfour\n");
     says(":set search.smart-case false<ret>/T<ret>", "No more matches");
     says("ge:set search.wrap-around false<ret>/one<ret>", "No more matches");
     says("/two<ret>:set search.wrap-around false<ret>n", "No more matches");
@@ -441,7 +486,8 @@ static void theme_and_config(void)
 static void little_memory(void)
 {
     static const char *const lines[] = {":w c.txt<ret>", ":o b.c<ret>", ":vs b.c<ret>", ":bc!<ret>", ":reload<ret>", ":sort<ret>", ":reflow 5<ret>",
-        ":line-ending crlf<ret>", ":yank-join<ret>", ":r b.c<ret>", ":echo 'a' %{selection}<ret>", ":mv c.txt<ret>", ":theme codecraft<ret>", ":set scrolloff 3<ret>"};
+        ":line-ending crlf<ret>", ":yank-join<ret>", ":r b.c<ret>", ":echo 'a' %{selection}<ret>", ":mv c.txt<ret>", ":theme codecraft<ret>", ":set scrolloff 3<ret>",
+        ":toggle line-number relative absolute<ret>"};
     for (unsigned i = 0; i < sizeof lines / sizeof *lines; i++)
         for (long nth = 1; nth < 25; nth++) {
             start();

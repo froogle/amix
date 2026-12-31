@@ -54,12 +54,16 @@ static bool find_place(const char *beside, const char *name, Buf *path, Place *p
     buf_add_string(&shorter, name);
     buf_string(&shorter);
     bool found = false;
-    *place = (Place){0, 0};
-    for (int i = 0; i < 2 && !found && !shorter.failed; i++) {
-        long number = take_number(shorter.data);
-        if (number == 0)
-            break;
-        *place = (Place){number, place->line};
+    long second = shorter.failed ? 0 : take_number(shorter.data);
+    long first = second ? take_number(shorter.data) : 0;
+    // Without both first: an Amiga asked about a.c:12 wants a disk called a.c.
+    if (first) {
+        *place = (Place){first, second};
+        found = find_from(beside, shorter.data, path) && is_file(path->data);
+        shorter.data[strlen(shorter.data)] = ':'; // back to a.c:12
+    }
+    if (second && !found) {
+        *place = (Place){second, 0};
         found = find_from(beside, shorter.data, path) && is_file(path->data);
     }
     buf_free(&shorter);
@@ -86,7 +90,10 @@ static bool open_from(const char *beside, const char *name)
 {
     Buf path = {0};
     Place place;
+    // What is before a : may be anything, and no disk.
+    platform_ask_for_disks(false);
     Document *doc = find_place(beside, name, &path, &place) ? open_document(path.data) : NULL;
+    platform_ask_for_disks(true);
     buf_free(&path);
     if (!doc)
         return false;

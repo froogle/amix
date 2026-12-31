@@ -59,6 +59,8 @@ static bool is_line_number(const char *text, long len)
 
 static void run_line(const char *text, long len)
 {
+    while (len > 0 && is_blank_char((unsigned char)text[len - 1]))
+        len--;
     long name_len = command_name_length(text, len);
     if (is_line_number(text, len)) {
         go_to_line_number(atol(text));

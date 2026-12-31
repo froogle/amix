@@ -294,6 +294,20 @@ def boxes_and_labels(out):
 
 
 # A disk that isn't there must not bring up a question, which would stop amix.
+@case("""start SYS:amix SYS:many.c
+keys :cd SYS:<ret>:o a.c:3:2<ret>
+show
+keys :o new.c:3<ret>
+show
+keys %cstd::string<esc>gf
+show""", SLOW)
+def names_with_colons(out):
+    placed, missing, no_file = out.screens
+    assert placed[-2].startswith(" NOR  a.c") and placed[-2].rstrip().endswith("3:2"), placed
+    assert missing[-1] and missing[-2].startswith(" NOR  a.c"), missing
+    assert no_file[-1] and no_file[-2].startswith(" NOR  a.c"), no_file
+
+
 @case("""start SYS:amix SYS:a.c
 keys :o nosuch:x
 wait 50

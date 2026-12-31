@@ -309,6 +309,10 @@ static bool become(Document *doc, const Buf *fresh)
         same_end++;
     if (same == len && same == fresh->len)
         return true;
+    // Not between the CR and LF of a line break.
+    bool follows_cr = text_at(t, len - same_end - 1) == '\r' || (same_end < fresh->len && fresh->data[fresh->len - same_end - 1] == '\r');
+    if (same_end > 0 && follows_cr)
+        same_end--;
     EditList edits = {0};
     edit_add(&edits, same, len - same_end, fresh->data + same, fresh->len - same - same_end);
     return change_document(doc, &edits);
