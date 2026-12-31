@@ -17,6 +17,7 @@ bool editor_init(int width, int height)
 {
     memset(&ed, 0, sizeof ed);
     ed.settings = (Settings){.soft_wrap = false, .scrolloff = 5};
+    platform_current_folder(&ed.folder);
     Document *scratch = add_document("", 0);
     return scratch && splits_init(scratch, width, height - 1);
 }
@@ -32,6 +33,7 @@ void editor_free(void)
     splits_free();
     while (ed.documents)
         remove_document(ed.documents);
+    buf_free(&ed.folder);
     buf_free(&ed.status);
     buf_free(&ed.insert_keys);
     buf_free(&ed.macro_keys);
@@ -40,7 +42,7 @@ void editor_free(void)
 
 static void set_status(bool is_error, const char *format, va_list args)
 {
-    char text[200];
+    char text[400];
     vsnprintf(text, sizeof text, format, args);
     buf_clear(&ed.status);
     buf_add_string(&ed.status, text);

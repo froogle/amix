@@ -12,6 +12,6 @@ bool is_shown(const Document *doc);
 // A buffer that was never given a name or any text.
 bool is_unused_scratch(const Document *doc);
 // What the status line calls it.
-const char *document_name(Document *doc);
+const char *document_name(const Document *doc);
 
 #endif

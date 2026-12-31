@@ -8,6 +8,7 @@
 
 #include "language.h"
 #include "memory.h"
+#include "platform.h"
 #include "selection.h"
 #include "text.h"
 
@@ -74,6 +75,7 @@ struct Document {
     Text text;
     History history;
     Buf path;        // in full; empty when it was never given one
+    FileInfo on_disk; // as it was when last read or written
     const Language *language;
     int tab_width;   // columns between tab stops
     bool indent_with_tabs;

@@ -1,5 +1,7 @@
 #include "buffers.h"
 
+#include <string.h>
+
 #include "editor.h"
 #include "splits.h"
 
@@ -58,7 +60,14 @@ bool is_unused_scratch(const Document *doc)
     return doc->path.len == 0 && text_len(&doc->text) == 0 && !document_is_modified(doc);
 }
 
-const char *document_name(Document *doc)
+const char *document_name(const Document *doc)
 {
-    return doc->path.len ? buf_string(&doc->path) : "[scratch]";
+    if (doc->path.len == 0)
+        return "[scratch]";
+    const char *path = doc->path.data;
+    long len = ed.folder.len;
+    bool inside = len > 0 && doc->path.len > len + 1 && memcmp(path, ed.folder.data, len) == 0;
+    if (inside && path[len] == '/')
+        return path + len + 1;
+    return inside && path[len - 1] == ':' ? path + len : path;
 }

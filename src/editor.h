@@ -30,6 +30,7 @@ typedef struct Keymap {
 typedef struct {
     Mode mode;
     Settings settings;
+    Buf folder;                 // names inside it are shown without it
     Document *documents;        // the open ones, oldest first
     View *view;                 // the one that has the keyboard
     bool quit;                  // time to end the program

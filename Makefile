@@ -6,7 +6,7 @@ WARN     = -std=gnu11 -Wall -Wextra -Wno-pointer-sign
 HOST_FLAGS = $(WARN) -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=all -Isrc -Itests
 
 CORE    = $(wildcard src/*.c)
-HEADERS = $(wildcard src/*.h tests/*.h)
+HEADERS = $(wildcard src/*.h tests/*.h tests/host/*.h)
 TESTS   = $(wildcard tests/test_*.c)
 HOST_OBJ = $(CORE:src/%.c=build/host/%.o) $(patsubst tests/host/%.c,build/host/host_%.o,$(wildcard tests/host/*.c)) build/host/harness.o build/host/typing.o
 
