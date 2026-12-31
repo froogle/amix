@@ -509,8 +509,7 @@ bool document_init(Document *doc, const char *data, long len)
         document_free(doc);
         return false;
     }
-    doc->language = &language_text;
-    doc->indent_width = 4;
+    document_set_language(doc, &language_text);
     h->cap = 8;
     h->count = 1;
     h->next_id = 1;
@@ -529,7 +528,16 @@ void document_free(Document *doc)
     if (h->pending)
         revision_free(&h->open);
     text_free(&doc->text);
+    buf_free(&doc->path);
     memset(doc, 0, sizeof *doc);
+}
+
+void document_set_language(Document *doc, const Language *language)
+{
+    doc->language = language;
+    doc->tab_width = language->tab_width;
+    doc->indent_with_tabs = language->indent_width == 0;
+    doc->indent_width = language->indent_width ? language->indent_width : language->tab_width;
 }
 
 bool view_attach(View *view, Document *doc)

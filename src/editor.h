@@ -10,7 +10,6 @@
 typedef enum { MODE_NORMAL, MODE_SELECT, MODE_INSERT } Mode;
 
 typedef struct {
-    int tab_width;
     bool soft_wrap;
     int scrolloff;
 } Settings;
@@ -31,7 +30,9 @@ typedef struct Keymap {
 typedef struct {
     Mode mode;
     Settings settings;
+    Document *documents;        // the open ones, oldest first
     View *view;                 // the one that has the keyboard
+    bool quit;                  // time to end the program
     long count;                 // typed before a command; 0 when none was
     const Keymap *menu;         // waiting for the next key of `g`, `m`...
     void (*on_key)(int key);    // a command waiting for one more key
@@ -53,7 +54,10 @@ typedef struct {
 
 extern Editor ed;
 
-void editor_init(void);
+// Opens an empty buffer in a window this many characters wide and high. Says
+// false when there was no memory; editor_free is still needed then.
+bool editor_init(int width, int height);
+void editor_resize(int width, int height);
 void editor_free(void);
 void editor_key(int key);
 

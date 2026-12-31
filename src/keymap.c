@@ -15,8 +15,58 @@ static const Binding goto_bindings[] = {
     {'b', goto_window_bottom, "Goto window bottom", 0},
     {'k', move_line_up, "Move up", 0},
     {'j', move_line_down, "Move down", 0},
+    {'n', goto_next_buffer, "Goto next buffer", 0},
+    {'p', goto_previous_buffer, "Goto previous buffer", 0},
+    {'a', goto_last_accessed_file, "Goto last accessed file", 0},
+    {'m', goto_last_modified_file, "Goto last modified file", 0},
 };
 static const Keymap goto_menu = KEYMAP("Goto", goto_bindings);
+
+static const Binding new_split_bindings[] = {
+    {'s', split_below_with_scratch, "Horizontal bottom split scratch buffer", 0},
+    {CTRL('s'), split_below_with_scratch, "Horizontal bottom split scratch buffer", 0},
+    {'v', split_right_with_scratch, "Vertical right split scratch buffer", 0},
+    {CTRL('v'), split_right_with_scratch, "Vertical right split scratch buffer", 0},
+};
+static const Keymap new_split_menu = KEYMAP("New split scratch buffer", new_split_bindings);
+
+static const Binding window_bindings[] = {
+    {'w', focus_next_split, "Goto next window", 0},
+    {CTRL('w'), focus_next_split, "Goto next window", 0},
+    {'s', split_below, "Horizontal bottom split", 0},
+    {CTRL('s'), split_below, "Horizontal bottom split", 0},
+    {'v', split_right, "Vertical right split", 0},
+    {CTRL('v'), split_right, "Vertical right split", 0},
+    {'t', transpose, "Transpose splits", 0},
+    {CTRL('t'), transpose, "Transpose splits", 0},
+    {'q', close_window, "Close window", 0},
+    {CTRL('q'), close_window, "Close window", 0},
+    {'o', close_other_windows, "Close windows except current", 0},
+    {CTRL('o'), close_other_windows, "Close windows except current", 0},
+    {'h', focus_left, "Jump to left split", 0},
+    {CTRL('h'), focus_left, "Jump to left split", 0},
+    {KEY_LEFT, focus_left, "Jump to left split", 0},
+    {'j', focus_below, "Jump to below split", 0},
+    {CTRL('j'), focus_below, "Jump to below split", 0},
+    {KEY_DOWN, focus_below, "Jump to below split", 0},
+    {'k', focus_above, "Jump to above split", 0},
+    {CTRL('k'), focus_above, "Jump to above split", 0},
+    {KEY_UP, focus_above, "Jump to above split", 0},
+    {'l', focus_right, "Jump to right split", 0},
+    {CTRL('l'), focus_right, "Jump to right split", 0},
+    {KEY_RIGHT, focus_right, "Jump to right split", 0},
+    {'H', swap_left, "Swap with left split", 0},
+    {'J', swap_below, "Swap with below split", 0},
+    {'K', swap_above, "Swap with above split", 0},
+    {'L', swap_right, "Swap with right split", 0},
+    {'n', 0, "New split scratch buffer", &new_split_menu},
+};
+static const Keymap window_menu = KEYMAP("Window", window_bindings);
+
+static const Binding space_bindings[] = {
+    {'w', 0, "Window", &window_menu},
+};
+static const Keymap space_menu = KEYMAP("Space", space_bindings);
 
 static const Binding normal_bindings[] = {
     {'h', move_left, "Move left", 0},
@@ -102,5 +152,7 @@ static const Binding normal_bindings[] = {
     {'.', repeat_last_insert, "Repeat last insert", 0},
     {'Q', record_macro, "Record macro", 0},
     {'q', replay_macro, "Replay macro", 0},
+    {CTRL('w'), 0, "Window", &window_menu},
+    {' ', 0, "Space", &space_menu},
 };
 const Keymap normal_keys = KEYMAP("Normal", normal_bindings);

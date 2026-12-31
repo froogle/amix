@@ -356,7 +356,7 @@ static void type_tab(long cursor, Typed *typed)
     if (doc->indent_with_tabs) {
         buf_add_char(&typed->text, '\t');
     } else {
-        long column = text_column(current_text(), cursor, ed.settings.tab_width);
+        long column = text_column(current_text(), cursor, ed.view->doc->tab_width);
         for (int n = doc->indent_width - column % doc->indent_width; n > 0; n--)
             buf_add_char(&typed->text, ' ');
     }
@@ -379,7 +379,7 @@ static void delete_back(long cursor, Typed *typed)
     if (!in_indent || before == '\t')
         return;
     // Go back to the indent stop before this one.
-    long over = text_column(t, cursor, ed.settings.tab_width) % ed.view->doc->indent_width;
+    long over = text_column(t, cursor, ed.view->doc->tab_width) % ed.view->doc->indent_width;
     long wanted = over ? over : ed.view->doc->indent_width;
     typed->start = cursor;
     while (wanted-- > 0 && typed->start > line_start && text_at(t, typed->start - 1) == ' ')

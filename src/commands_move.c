@@ -69,7 +69,7 @@ static Range up(Range r)
 
 static Layout unwrapped(void)
 {
-    return (Layout){0, ed.settings.tab_width};
+    return (Layout){0, ed.view->doc->tab_width};
 }
 
 static Range line_down(Range r)

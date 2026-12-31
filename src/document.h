@@ -60,18 +60,22 @@ typedef struct Document Document;
 typedef struct View {
     Document *doc;
     struct View *next_on_doc;
+    struct Split *split; // where it is shown, or was before another took its place
     Selection selection;
     long top;      // text position of the first row on screen
     long left;     // first column on screen, for lines that don't wrap
-    int x, y, width, height;
+    int x, y, width, height; // without its status line
     Range jumps[MAX_JUMPS];
     int jump_count, jump_at;
 } View;
 
 struct Document {
+    Document *next;  // in the list of open ones
     Text text;
     History history;
+    Buf path;        // in full; empty when it was never given one
     const Language *language;
+    int tab_width;   // columns between tab stops
     bool indent_with_tabs;
     int indent_width;
     long saved_id;       // the revision that is on disk
@@ -83,6 +87,8 @@ struct Document {
 
 bool document_init(Document *doc, const char *data, long len);
 void document_free(Document *doc);
+// Its tabs and indents become the ones usual for the language.
+void document_set_language(Document *doc, const Language *language);
 
 bool view_attach(View *view, Document *doc);
 void view_detach(View *view);

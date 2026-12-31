@@ -102,4 +102,26 @@ void repeat_last_insert(void);
 void record_macro(void);
 void replay_macro(void);
 
+// ---- commands_window.c
+void split_below(void);
+void split_right(void);
+void split_below_with_scratch(void);
+void split_right_with_scratch(void);
+void focus_next_split(void);
+void focus_left(void);
+void focus_right(void);
+void focus_above(void);
+void focus_below(void);
+void swap_left(void);
+void swap_right(void);
+void swap_above(void);
+void swap_below(void);
+void transpose(void);
+void close_window(void);
+void close_other_windows(void);
+void goto_next_buffer(void);
+void goto_previous_buffer(void);
+void goto_last_accessed_file(void);
+void goto_last_modified_file(void);
+
 #endif

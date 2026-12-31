@@ -1,10 +1,11 @@
 #include "typing.h"
 
+#include "buffers.h"
+#include "splits.h"
+
 #include <stdio.h>
 #include <string.h>
 
-static Document doc;
-static View view;
 static Buf shown;
 
 static bool starts_with(const char *text, const char *start)
@@ -34,13 +35,9 @@ void open_marked(const char *marked)
             buf_add_char(&text, *p++);
         }
     }
-    editor_init();
-    memset(&view, 0, sizeof view);
-    view.width = 40;
-    view.height = 10;
-    document_init(&doc, buf_string(&text), text.len);
-    view_attach(&view, &doc);
-    ed.view = &view;
+    editor_init(40, 12); // ten rows of text, a status line and the message row
+    show_document(add_document(buf_string(&text), text.len));
+    ed.view->doc->indent_with_tabs = false;
     buf_free(&text);
     if (selection.count > 0)
         set_selection(&selection);
@@ -54,7 +51,7 @@ void press(const char *keys)
 
 static void add_marks(long pos)
 {
-    const Selection *s = &view.selection;
+    const Selection *s = &ed.view->selection;
     for (long i = 0; i < s->count; i++) {
         bool primary = i == s->primary;
         if (range_to(s->ranges[i]) == pos) {
@@ -75,23 +72,21 @@ static void add_marks(long pos)
 const char *marked_text(void)
 {
     buf_clear(&shown);
-    long len = text_len(&doc.text);
+    long len = text_len(current_text());
     for (long pos = 0; pos <= len; pos++) {
-        const Selection *s = &view.selection;
+        const Selection *s = &ed.view->selection;
         for (long i = 0; i < s->count; i++)
             if (range_from(s->ranges[i]) == pos && range_to(s->ranges[i]) == pos)
                 buf_add_string(&shown, i == s->primary ? "#[" : "#(");
         add_marks(pos);
         if (pos < len)
-            buf_add_char(&shown, text_at(&doc.text, pos));
+            buf_add_char(&shown, text_at(current_text(), pos));
     }
     return buf_string(&shown);
 }
 
 void close_editor(void)
 {
-    view_detach(&view);
-    document_free(&doc);
     editor_free();
     buf_free(&shown);
 }

@@ -452,12 +452,12 @@ static void indent_line(EditList *edits, long line)
 static void unindent_line(EditList *edits, long line)
 {
     long start = text_line_start(current_text(), line), end = start;
-    long wanted = repeat_count() * (ed.view->doc->indent_with_tabs ? ed.settings.tab_width : ed.view->doc->indent_width);
+    long wanted = repeat_count() * (ed.view->doc->indent_with_tabs ? ed.view->doc->tab_width : ed.view->doc->indent_width);
     for (long column = 0; column < wanted; end++) {
         int c = text_at(current_text(), end);
         if (c != ' ' && c != '\t')
             break;
-        column += c == '\t' ? ed.settings.tab_width - column % ed.settings.tab_width : 1;
+        column += c == '\t' ? ed.view->doc->tab_width - column % ed.view->doc->tab_width : 1;
     }
     if (end > start)
         edit_add(edits, start, end, "", 0);
@@ -609,7 +609,7 @@ void align_selections(void)
                 if (here != line)
                     seen = pushed = 0;
                 line = here;
-                long column = text_column(t, head, ed.settings.tab_width) + pushed;
+                long column = text_column(t, head, ed.view->doc->tab_width) + pushed;
                 pushed += pad[i];
                 if (seen++ != nth)
                     continue;

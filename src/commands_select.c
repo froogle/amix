@@ -155,7 +155,7 @@ typedef struct {
 
 static Place place_of(long pos)
 {
-    return (Place){text_line_of(current_text(), pos), text_column(current_text(), pos, ed.settings.tab_width)};
+    return (Place){text_line_of(current_text(), pos), text_column(current_text(), pos, ed.view->doc->tab_width)};
 }
 
 // The character at a place, or -1 if that line doesn't exist or is too short.
@@ -164,7 +164,7 @@ static long pos_at(Place place)
     Text *t = current_text();
     if (place.line < 0 || place.line >= text_line_count(t))
         return -1;
-    Layout layout = {0, ed.settings.tab_width};
+    Layout layout = {0, ed.view->doc->tab_width};
     Row row = row_at(t, layout, text_line_start(t, place.line));
     long pos = row_pos(t, layout, &row, place.column);
     return row_column(t, layout, &row, pos) == place.column ? pos : -1;

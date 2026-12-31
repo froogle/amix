@@ -4,21 +4,34 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "buffers.h"
 #include "commands.h"
 #include "registers.h"
+#include "splits.h"
 
 #define MAX_COUNT 100000
 
 Editor ed;
 
-void editor_init(void)
+bool editor_init(int width, int height)
 {
     memset(&ed, 0, sizeof ed);
-    ed.settings = (Settings){.tab_width = 4, .soft_wrap = false, .scrolloff = 5};
+    ed.settings = (Settings){.soft_wrap = false, .scrolloff = 5};
+    Document *scratch = add_document("", 0);
+    return scratch && splits_init(scratch, width, height - 1);
+}
+
+// The bottom row is for messages.
+void editor_resize(int width, int height)
+{
+    splits_resize(width, height - 1);
 }
 
 void editor_free(void)
 {
+    splits_free();
+    while (ed.documents)
+        remove_document(ed.documents);
     buf_free(&ed.status);
     buf_free(&ed.insert_keys);
     buf_free(&ed.macro_keys);
@@ -69,7 +82,7 @@ long repeat_count(void)
 
 Layout view_layout(const View *view)
 {
-    return (Layout){ed.settings.soft_wrap ? view->width : 0, ed.settings.tab_width};
+    return (Layout){ed.settings.soft_wrap ? view->width : 0, view->doc->tab_width};
 }
 
 void set_selection(Selection *next)
@@ -84,10 +97,21 @@ void set_selection(Selection *next)
     ed.view->selection = *next;
 }
 
+static void note_modified(void)
+{
+    Document **modified = ed.view->split->modified_docs;
+    if (modified[0] == ed.view->doc)
+        return;
+    modified[1] = modified[0];
+    modified[0] = ed.view->doc;
+}
+
 bool apply_edits(EditList *edits, Selection *after)
 {
     bool too_many = after && after->count >= MAX_RANGES;
     bool ok = document_change(ed.view, edits, after);
+    if (ok && edits->count > 0)
+        note_modified();
     if (!ok)
         show_error(too_many ? "Too many selections" : "Out of memory");
     edit_free(edits);
