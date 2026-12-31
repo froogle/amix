@@ -22,8 +22,10 @@ def run_on(job):
     script = (CLIPBOARD if uses_clipboard else "") + DISKS[disk] + f"cd {disk}\nSYS:{test} >SYS:said.txt\n"
     name = f"{test}-{disk[:-1]}"
     # Some tests hold files of 600 KB, more than a plain machine has room for.
-    # Nothing here measures time, so the emulator needn't get it exactly right.
-    drive = emulator.run(machine, name, files, script, seconds=90, options="--fast_memory=8192 --accuracy=-1", workbench=uses_clipboard)
+    # Nothing here measures time, so the emulator needn't get it exactly right,
+    # nor draw most frames. The window tests need both: skipping frames also
+    # makes the time wrong.
+    drive = emulator.run(machine, name, files, script, seconds=90, options="--fast_memory=8192 --accuracy=-1 --uae_gfx_framerate=20", workbench=uses_clipboard)
     if not drive:
         return False, f"{machine} {name}: did not finish\n"
     said = emulator.output(drive, "said.txt")

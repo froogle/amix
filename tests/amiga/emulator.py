@@ -22,13 +22,12 @@ MACHINES = {
     "a600-3.1": ("A600", os.environ.get("AMIX_ROM_A600", ROMS / "kick40063.A600")),
 }
 
-# Windows of the emulator open on a screen of their own that nobody sees, so
-# most frames aren't drawn.
+# Windows of the emulator open on a screen of their own that nobody sees.
 FS_UAE = """
 fs-uae --base_dir=base --amiga_model={model} --kickstart_file=kick.rom \
   --hard_drive_0=hd --hard_drive_0_label=System --floppy_drive_0=blank.adf --floppy_drive_volume=0 --floppy_drive_speed=0 \
   --fullscreen=0 --window_width=752 --window_height=572 --automatic_input_grab=0 --volume=0 \
-  --warp_mode=1 --uae_gfx_framerate=20 {options} >emulator.log 2>&1 &
+  --warp_mode=1 {options} >emulator.log 2>&1 &
 emulator=$!
 for i in $(seq {tenths}); do
   [ -e hd/done.txt ] && break
