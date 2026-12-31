@@ -33,14 +33,15 @@ NAMED = {
     "ret": "\r", "esc": "\x1b", "tab": "\t", "space": " ", "lt": "<", "gt": ">",
     "backspace": "\x7f", "minus": "-", "del": "\x1b[3~",
     "left": "\x1b[D", "right": "\x1b[C", "up": "\x1b[A", "down": "\x1b[B",
-    "home": "\x1b[H", "end": "\x1b[F",
+    "S-tab": "\x1b[Z", "home": "\x1b[H", "end": "\x1b[F",
 }
 KEYS = """h j k l w b e W B E 2w 3l fa ta Fb Tb f<ret> <A-.> ge gg gh gl gs 2g|
 x x X <A-x> ; <A-;> <A-:> % , ) ( C <A-C> <A-s> <A-minus> <A-_> _ v v <esc>
 d <A-d> y yp yP p P R rx r<ret> ~ ` <A-`> J <A-J> > <lt> <C-a> <C-x> & <A-)> <A-(>
 u u U <A-u> <A-U> . ib<esc> a(<esc> i"<esc> Ac<esc> I{<ret>d<esc> o<esc> oe<esc> O<esc> Of<esc> 2og<esc>
 cz<esc> i<C-w><esc> i<C-u><esc> i<C-k><esc> i<del><esc> i<backspace><esc> i<ret><esc> a<ret><esc>
-Qlx<esc>Q q 2j 2k""".split()
+Qlx<esc>Q q 2j 2k "ay "ap "bd "bP "#p ".P 2p 3R 2> 2<lt> 2u 2U iab<esc>. 2.
+A(x)<esc> o{<ret>x<esc> a{<ret><esc> ox<C-r>"y<esc> iab<left>c<esc> ia<home>b<end>c<esc> i<S-tab><esc> i<C-d><esc> i<A-d><esc>""".split()
 WINDOW_KEYS = "gt gc gb 3gt 99gt 3gb 99gb <C-d> <C-u> <C-f> <C-b> 3<C-d> 2<C-f> 10j 20gg v ge 5k w x C".split()
 PIECES = ["a", "b", "ab", "abc", " ", " ", "  ", ".", "(", ")", "12", "-7", "\n", "\n", "\n\n", "\t", "foo_bar", "A.b"]
 
@@ -48,7 +49,7 @@ PIECES = ["a", "b", "ab", "abc", " ", " ", "  ", ".", "(", ")", "12", "-7", "\n"
 def key_bytes(keys):
     for match in re.finditer(r"<([^<>]+)>|(.)", keys, re.S):
         name, prefix, ctrl = match[1] or match[2], "", False
-        while match[1] and len(name) > 2 and name[1] == "-":
+        while match[1] and name not in NAMED and len(name) > 2 and name[1] == "-":
             prefix = "\x1b" if name[0] == "A" else prefix
             ctrl = ctrl or name[0] == "C"
             name = name[2:]
@@ -58,8 +59,8 @@ def key_bytes(keys):
 
 def play_helix(folder, text, keys):
     path, config = os.path.join(folder, "case.txt"), os.path.join(folder, "config.toml")
-    with open(path, "w", newline="") as out:
-        out.write(text)
+    with open(path, "wb") as out:
+        out.write(text.encode())
     with open(config, "w") as out:
         out.write(CONFIG)
     pid, screen = pty.fork()
@@ -84,15 +85,15 @@ def play_helix(folder, text, keys):
     os.write(screen, b":wq\r")
     os.waitpid(pid, 0)
     os.close(screen)
-    with open(path, newline="") as saved:
+    with open(path, "rb") as saved:
         return saved.read()
 
 
 def play_amix(folder, text, keys):
     path = os.path.join(folder, "amix.txt")
-    with open(path, "w", newline="") as out:
-        out.write(text)
-    done = subprocess.run([PLAY, path, keys], capture_output=True, text=True, timeout=20)
+    with open(path, "wb") as out:
+        out.write(text.encode())
+    done = subprocess.run([PLAY, path, keys], capture_output=True, timeout=20)
     return done.stdout if done.returncode == 0 else done.stderr[-600:]
 
 
@@ -107,6 +108,8 @@ def random_case(rng):
         text = "".join(f"{n} {'x' * rng.randint(0, 3)}\n" for n in range(rng.randint(1, 40)))
         return text, "".join(rng.choice(WINDOW_KEYS) for _ in range(rng.randint(1, 5)))
     text = "".join(rng.choice(PIECES) for _ in range(rng.randint(0, 14)))
+    if rng.random() < 0.3:
+        text = text.replace("\n", "\r\n")
     return text, "".join(rng.choice(KEYS) for _ in range(rng.randint(1, 4)))
 
 

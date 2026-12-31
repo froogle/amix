@@ -510,6 +510,7 @@ bool document_init(Document *doc, const char *data, long len)
         return false;
     }
     document_set_language(doc, &language_text);
+    doc->crlf = text_uses_crlf(&doc->text);
     h->cap = 8;
     h->count = 1;
     h->next_id = 1;

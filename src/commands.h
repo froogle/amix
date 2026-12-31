@@ -3,6 +3,7 @@
 #define COMMANDS_H
 
 #include "editor.h"
+#include "registers.h"
 
 extern const Keymap normal_keys;
 
@@ -63,6 +64,8 @@ void trim_selections(void);
 // ---- commands_change.c
 void select_register(void);
 void use_register(int key);
+// What a register holds. A few are worked out from the buffer when asked for.
+const Values *values_in_register(int name);
 void yank(void);
 void delete_selection(void);
 void delete_selection_quietly(void);
@@ -95,6 +98,7 @@ void insert_before(void);
 void insert_after(void);
 void insert_at_line_start(void);
 void insert_at_line_end(void);
+void open_lines(bool below, bool continue_comments);
 void open_below(void);
 void open_above(void);
 void leave_insert_mode(void);

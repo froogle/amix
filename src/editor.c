@@ -77,6 +77,11 @@ bool is_extending(void)
     return ed.mode == MODE_SELECT;
 }
 
+const char *line_ending(void)
+{
+    return ed.view->doc->crlf ? "\r\n" : "\n";
+}
+
 long repeat_count(void)
 {
     return ed.count > 0 ? ed.count : 1;
@@ -219,7 +224,8 @@ static void run_command(void (*run)(void))
 {
     Mode before = ed.mode;
     run();
-    if (ed.mode == MODE_INSERT && before != MODE_INSERT) {
+    // A macro that ends in insert mode got there by a command of its own.
+    if (ed.mode == MODE_INSERT && before != MODE_INSERT && run != replay_macro) {
         ed.insert_entry = run;
         buf_clear(&ed.insert_keys);
     }
@@ -246,7 +252,7 @@ static void normal_key(int key)
 void editor_key(int key)
 {
     buf_clear(&ed.status);
-    if (ed.macro_register)
+    if (ed.macro_register && ed.replay_depth == 0)
         key_write(&ed.macro_keys, key);
     if (ed.on_key) {
         void (*on_key)(int) = ed.on_key;
@@ -255,7 +261,7 @@ void editor_key(int key)
             buf_add(&ed.insert_keys, &key, sizeof key);
         if (key != KEY_ESC)
             on_key(key);
-        if (on_key != use_register)
+        if (on_key != use_register || key == KEY_ESC)
             end_command();
     } else if (ed.mode == MODE_INSERT) {
         insert_key(key);

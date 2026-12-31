@@ -88,6 +88,12 @@ long text_prev(const Text *t, long pos)
     return pos - (pair ? 2 : 1);
 }
 
+bool text_uses_crlf(const Text *t)
+{
+    long first_end = text_line_end(t, 0);
+    return text_at(t, first_end) == '\r' && text_line_count(t) > 1;
+}
+
 static Line *line_entry(const Text *t, long line)
 {
     return &t->lines[line < t->line_gap ? line : line + t->line_gap_len];

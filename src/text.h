@@ -40,6 +40,8 @@ const char *text_run(const Text *t, long pos, long *len);
 long text_next(const Text *t, long pos);
 long text_prev(const Text *t, long pos);
 
+bool text_uses_crlf(const Text *t);
+
 long text_line_of(const Text *t, long pos);
 long text_line_start(const Text *t, long line);
 // Where the line's ending begins: the CR or LF, or the end of the text.

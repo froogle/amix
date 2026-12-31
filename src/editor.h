@@ -51,6 +51,7 @@ typedef struct {
     int macro_register;         // being recorded; 0 when none is
     Buf macro_keys;
     bool replaying[256];
+    int replay_depth;           // how many macros are playing, one inside another
 } Editor;
 
 extern Editor ed;
@@ -76,6 +77,7 @@ int current_register(void);
 
 Text *current_text(void);
 bool is_extending(void);        // in select mode, movements extend
+const char *line_ending(void);   // of the current file
 long repeat_count(void);        // the typed count, or 1
 Layout view_layout(const View *view);
 // Replace the selection. Says so, and changes nothing, if there was no memory.

@@ -1,7 +1,10 @@
 // Commands that change text without insert mode.
+#include <errno.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "buffers.h"
 #include "commands.h"
 #include "registers.h"
 
@@ -42,8 +45,34 @@ static Values selected_text(void)
     return values;
 }
 
+static bool is_read_only(int name)
+{
+    return name == NUMBERS_REGISTER || name == CONTENTS_REGISTER || name == NAME_REGISTER;
+}
+
+const Values *values_in_register(int name)
+{
+    if (!is_read_only(name))
+        return register_get(name);
+    Values values = {0};
+    if (name == CONTENTS_REGISTER)
+        values = selected_text();
+    if (name == NAME_REGISTER)
+        values_add(&values, document_name(ed.view->doc), strlen(document_name(ed.view->doc)));
+    for (long i = 1; name == NUMBERS_REGISTER && i <= ranges_now()->count; i++) {
+        char number[12];
+        values_add(&values, number, snprintf(number, sizeof number, "%ld", i));
+    }
+    static const Values nothing;
+    return register_set(name, &values) ? register_get(name) : &nothing;
+}
+
 static bool yank_selection(void)
 {
+    if (is_read_only(current_register())) {
+        show_error("Register %c does not support writing", current_register());
+        return false;
+    }
     Values values = selected_text();
     if (register_set(current_register(), &values))
         return true;
@@ -102,7 +131,7 @@ void change_selection_quietly(void)
     if (!delete_ranges())
         return;
     if (whole_lines)
-        open_above();
+        open_lines(false, false);
     else
         enter_insert_mode();
 }
@@ -148,7 +177,11 @@ static bool replace_chars(const char *old, long len, Buf *to)
 {
     for (long i = 0; i < len; i++) {
         bool pair = old[i] == '\r' && i + 1 < len && old[i + 1] == '\n';
-        if (!pair) // CR+LF counts as one character
+        if (pair)
+            continue; // CR+LF counts as one character
+        if (replacement == KEY_ENTER)
+            buf_add_string(to, line_ending());
+        else
             buf_add_char(to, replacement);
     }
     return true;
@@ -156,9 +189,10 @@ static bool replace_chars(const char *old, long len, Buf *to)
 
 static void replace_with_typed(int key)
 {
-    if (key > 255)
+    bool is_text = (key >= ' ' && key <= 255 && key != KEY_DELETE) || key == KEY_TAB || key == KEY_ENTER;
+    if (!is_text)
         return;
-    replacement = key == KEY_ENTER ? '\n' : key;
+    replacement = key;
     rewrite_ranges(replace_chars);
     exit_select_mode();
 }
@@ -187,10 +221,27 @@ static int switched(int c)
 
 static int (*change_case)(int c);
 
+// How many bytes the UTF-8 character here takes, or 1 if it isn't one.
+static long utf8_length(const char *text, long len)
+{
+    unsigned char first = text[0];
+    long wanted = first >= 0xf0 && first <= 0xf4 ? 4 : first >= 0xe0 && first < 0xf0 ? 3 : first >= 0xc2 && first < 0xe0 ? 2 : 1;
+    for (long i = 1; i < wanted; i++)
+        if (i >= len || (text[i] & 0xc0) != 0x80)
+            return 1;
+    return wanted;
+}
+
 static bool recase(const char *old, long len, Buf *to)
 {
-    for (long i = 0; i < len; i++)
-        buf_add_char(to, change_case((unsigned char)old[i]));
+    for (long i = 0; i < len;) {
+        long bytes = utf8_length(old + i, len - i);
+        if (bytes == 1)
+            buf_add_char(to, change_case((unsigned char)old[i]));
+        else
+            buf_add(to, old + i, bytes); // changing these would spoil the file
+        i += bytes;
+    }
     return true;
 }
 
@@ -220,53 +271,96 @@ void make_uppercase(void)
 
 static long step_by;
 
-static int base_of(const char *digits, long len)
+static int base_of(const char *number)
 {
-    if (len < 3 || digits[0] != '0')
+    if (number[0] != '0')
         return 10;
-    int letter = lower(digits[1]);
-    return letter == 'x' ? 16 : letter == 'o' ? 8 : letter == 'b' ? 2 : 10;
+    return number[1] == 'x' ? 16 : number[1] == 'o' ? 8 : number[1] == 'b' ? 2 : 10;
 }
 
-// Add step_by to a whole number, keeping its base, width and capitals.
+// Copy without the underscores that split long numbers into groups.
+static void copy_digits(const char *from, long len, char *to)
+{
+    for (long i = 0; i < len; i++)
+        if (from[i] != '_')
+            *to++ = from[i];
+    *to = '\0';
+}
+
+// value + step_by, or false when that doesn't fit.
+static bool step_number(unsigned long long *value, bool *negative)
+{
+    unsigned long long step = step_by < 0 ? -step_by : step_by;
+    bool away_from_zero = (step_by < 0) == *negative;
+    if (away_from_zero && *value + step < *value)
+        return false;
+    if (away_from_zero) {
+        *value += step;
+    } else if (*value >= step) {
+        *value -= step;
+    } else {
+        *value = step - *value;
+        *negative = !*negative;
+    }
+    return true;
+}
+
+static bool has_more_capitals(const char *digits)
+{
+    int capitals = 0, small = 0;
+    for (; *digits; digits++) {
+        capitals += *digits >= 'A' && *digits <= 'F';
+        small += *digits >= 'a' && *digits <= 'f';
+    }
+    return capitals > small;
+}
+
+// Write a number's digits, last first, with underscores where `old` has them,
+// counted from the end.
+static int write_backwards(char *to, unsigned long long value, int base, int width, bool capitals, const char *old, long old_len)
+{
+    const char *figures = capitals ? "0123456789ABCDEF" : "0123456789abcdef";
+    int digits = 0, written = 0;
+    while (digits == 0 || value > 0 || digits < width) {
+        long from_end = old_len - 1 - written;
+        if (digits > 0 && from_end > 0 && old[from_end] == '_')
+            to[written++] = '_';
+        to[written++] = figures[value % base];
+        value /= base;
+        digits++;
+    }
+    return written;
+}
+
+// Add step_by to a whole number, keeping its base, width, groups and capitals.
 static bool add_to_number(const char *old, long len, Buf *to)
 {
-    char text[40], *end;
-    if (len >= (long)sizeof text)
+    char text[70], *end;
+    if (len >= (long)sizeof text || old[len - 1] == '_')
         return false;
-    memcpy(text, old, len);
-    text[len] = '\0';
+    copy_digits(old, len, text);
     bool negative = text[0] == '-';
-    const char *digits = text + negative;
-    int base = base_of(digits, len - negative);
-    int prefix = base == 10 ? 0 : 2;
-    if (char_kind(digits[prefix]) != CHAR_WORD || digits[prefix] == '_')
+    int base = base_of(text);
+    int prefix = negative ? 1 : base == 10 ? 0 : 2;
+    const char *digits = text + prefix;
+    if (char_kind((unsigned char)digits[0]) != CHAR_WORD)
         return false;
-    long long value = strtoll(digits + prefix, &end, base);
-    if (*end)
+    errno = 0;
+    unsigned long long value = strtoull(digits, &end, base);
+    if (*end || errno == ERANGE || !step_number(&value, &negative))
         return false;
-    value = (negative ? -value : value) + step_by;
-    if (base != 10 && value < 0)
+    if (base != 10 && negative)
         value = 0;
 
-    int width = len - negative - prefix;
     bool padded = base != 10 || digits[0] == '0';
-    bool capitals = false;
-    for (const char *p = digits + prefix; *p; p++)
-        capitals = capitals || (*p >= 'A' && *p <= 'F');
-    char reversed[70];
-    int count = 0;
-    unsigned long long rest = value < 0 ? -value : value;
-    do
-        reversed[count++] = (capitals ? "0123456789ABCDEF" : "0123456789abcdef")[rest % base];
-    while (rest /= base);
-    if (value < 0)
+    char backwards[140];
+    int count = write_backwards(backwards, value, base, padded ? strlen(digits) : 1, has_more_capitals(digits), old, len);
+    if (base != 10)
+        buf_add(to, text, 2);
+    else if (negative && value > 0)
         buf_add_char(to, '-');
-    buf_add(to, digits, prefix);
-    for (int i = count; padded && i < width; i++)
-        buf_add_char(to, '0');
     while (count > 0)
-        buf_add_char(to, reversed[--count]);
+        buf_add_char(to, backwards[--count]);
     return true;
 }
 
@@ -288,7 +382,7 @@ void decrement(void)
 
 static const Values *values_to_paste(void)
 {
-    const Values *values = register_get(current_register());
+    const Values *values = values_in_register(current_register());
     if (values_count(values) > 0)
         return values;
     show_error("Register %c is empty", current_register());
@@ -529,6 +623,12 @@ static bool starts_with_comment(long pos, const char *mark)
     return true;
 }
 
+static const char *comment_mark(void)
+{
+    const char *mark = ed.view->doc->language->comment;
+    return mark ? mark : "#";
+}
+
 static bool all_commented;
 static long comment_column;
 
@@ -541,7 +641,7 @@ static void look_for_comment(EditList *edits, long line)
     long column = pos - text_line_start(current_text(), line);
     if (comment_column < 0 || column < comment_column)
         comment_column = column;
-    all_commented = all_commented && starts_with_comment(pos, ed.view->doc->language->comment);
+    all_commented = all_commented && starts_with_comment(pos, comment_mark());
 }
 
 static void add_comment(EditList *edits, long line)
@@ -550,7 +650,7 @@ static void add_comment(EditList *edits, long line)
         return;
     long pos = text_line_start(current_text(), line) + comment_column;
     char mark[8];
-    strcpy(mark, ed.view->doc->language->comment);
+    strcpy(mark, comment_mark());
     strcat(mark, " ");
     edit_add(edits, pos, pos, mark, strlen(mark));
 }
@@ -560,16 +660,12 @@ static void remove_comment(EditList *edits, long line)
     if (is_empty_line(line))
         return;
     long pos = first_nonblank(current_text(), line);
-    long end = pos + strlen(ed.view->doc->language->comment);
+    long end = pos + strlen(comment_mark());
     edit_add(edits, pos, text_at(current_text(), end) == ' ' ? end + 1 : end, "", 0);
 }
 
 void toggle_comments(void)
 {
-    if (!ed.view->doc->language->comment) {
-        show_error("No comment style is known for this file");
-        return;
-    }
     all_commented = true;
     comment_column = -1;
     each_line(look_for_comment, NULL);

@@ -12,14 +12,13 @@ typedef struct {
     long start, end;
     Buf text;
     long caret;
-    bool paired; // a closing character went in after the cursor
+    long follows; // bytes of `text` under the cursor; 0 when it is on old text
 } Typed;
 
-// Where the range goes once its cursor has moved from `cursor` to `now`.
-// `anchor` is where the anchor ended up.
-static Range range_after(Range r, long cursor, long now, long anchor)
+// Where the range goes once its cursor has moved from `cursor` to `now`, onto
+// a character `width` bytes long. `anchor` is where the anchor ended up.
+static Range range_after(Range r, long cursor, long now, long width, long anchor)
 {
-    long width = range_is_forward(r) ? r.head - cursor : 0;
     bool more_than_cursor = range_is_forward(r) && cursor > r.anchor;
     if (more_than_cursor)
         return range_make(anchor, now + width);
@@ -54,8 +53,9 @@ static void at_each_cursor(void (*plan)(long cursor, Typed *typed))
             edit_add(&edits, typed.start, typed.end, typed.text.data, typed.text.len);
         edits.failed = edits.failed || typed.text.failed;
         bool one_char = range_from(r) == cursor && range_to(r) == text_next(current_text(), cursor);
-        bool on_closer = typed.paired && one_char && !range_is_forward(r);
-        selection_add(&after, on_closer ? range_make(now + 1, now) : range_after(r, cursor, now, anchor));
+        bool only_new_text = typed.follows > 0 && one_char && !range_is_forward(r);
+        long width = typed.follows > 0 ? typed.follows : text_next(current_text(), typed.end) - typed.end;
+        selection_add(&after, only_new_text ? range_make(now + width, now) : range_after(r, cursor, now, width, anchor));
         buf_free(&typed.text);
         moved += grown;
         done = typed.end;
@@ -99,7 +99,7 @@ void insert_after(void)
         // There must be a character after the selection for the cursor to sit on.
         Selection same;
         EditList edits = {0};
-        edit_add(&edits, text_len(t), text_len(t), "\n", 1);
+        edit_add(&edits, text_len(t), text_len(t), line_ending(), strlen(line_ending()));
         if (selection_copy(&same, s))
             apply_edits(&edits, &same);
         edit_free(&edits);
@@ -109,7 +109,10 @@ void insert_after(void)
 
 static Range to_first_nonblank(Range r)
 {
-    long pos = first_nonblank(current_text(), text_line_of(current_text(), range_cursor(current_text(), r)));
+    long line = text_line_of(current_text(), range_cursor(current_text(), r));
+    long pos = first_nonblank(current_text(), line);
+    if (pos == text_line_end(current_text(), line))
+        pos = text_line_start(current_text(), line);
     return range_make(pos, pos);
 }
 
@@ -158,12 +161,6 @@ void leave_insert_mode(void)
 }
 
 // ---- Indenting new lines
-
-static void add_line_ending(Buf *to)
-{
-    long first_end = text_line_end(current_text(), 0);
-    buf_add_string(to, text_at(current_text(), first_end) == '\r' ? "\r\n" : "\n");
-}
 
 static void add_indent_unit(Buf *to)
 {
@@ -232,7 +229,7 @@ static void new_line(long cursor, Typed *typed)
     long line = text_line_of(t, cursor), line_start = text_line_start(t, line);
     if (first_nonblank(t, line) >= cursor) {
         // Only blanks before the cursor: they go along to the new line.
-        add_line_ending(&typed->text);
+        buf_add_string(&typed->text, line_ending());
         typed->caret = typed->text.len + cursor - line_start;
         typed->start = typed->end = line_start;
         return;
@@ -242,7 +239,7 @@ static void new_line(long cursor, Typed *typed)
         comment = NULL;
     while (typed->start > line_start && is_blank_char(text_at(t, typed->start - 1)))
         typed->start--;
-    add_line_ending(&typed->text);
+    buf_add_string(&typed->text, line_ending());
     add_same_indent(&typed->text, line, cursor);
     int before = last_solid_before(cursor);
     if (comment) {
@@ -253,12 +250,13 @@ static void new_line(long cursor, Typed *typed)
     }
     typed->caret = typed->text.len;
     if (!comment && in_pair) {
-        add_line_ending(&typed->text);
+        typed->follows = strlen(line_ending());
+        buf_add_string(&typed->text, line_ending());
         add_same_indent(&typed->text, line, cursor);
     }
 }
 
-static void open_lines(bool below)
+void open_lines(bool below, bool continue_comments)
 {
     Text *t = current_text();
     const Selection *s = &ed.view->selection;
@@ -270,13 +268,13 @@ static void open_lines(bool below)
         long first, last;
         range_lines(t, s->ranges[i], &first, &last);
         long line = below ? last : first;
-        if (below && line > 0 && range_from(s->ranges[i]) == text_len(t))
+        if (below && line > 0 && text_line_start(t, line) == text_len(t))
             line--; // on the empty line after the last line break
         // A new line goes in after the end of the line above it.
         bool at_top = !below && line == 0;
         long above = below ? line : line - 1;
         long place = at_top ? 0 : text_line_end(t, above);
-        const char *comment = comment_to_continue(line);
+        const char *comment = continue_comments ? comment_to_continue(line) : NULL;
         Buf indent = {0}, added = {0};
         add_same_indent(&indent, line, text_len(t));
         if (comment) {
@@ -289,11 +287,11 @@ static void open_lines(bool below)
             after.primary = after.count;
         for (long n = 0; n < count && !added.failed && !after.failed; n++) {
             if (!at_top)
-                add_line_ending(&added);
+                buf_add_string(&added, line_ending());
             buf_add(&added, indent.data, indent.len);
             long cursor = place + moved + added.len;
             if (at_top)
-                add_line_ending(&added);
+                buf_add_string(&added, line_ending());
             selection_add(&after, range_make(cursor, cursor));
         }
         edits.failed = edits.failed || indent.failed || added.failed;
@@ -303,19 +301,20 @@ static void open_lines(bool below)
         buf_free(&added);
     }
     bool top_line = !below && text_line_of(t, range_from(s->ranges[0])) == 0;
+    if (!apply_edits(&edits, &after))
+        return;
     enter_insert_mode();
-    apply_edits(&edits, &after);
     ed.fresh_indent = ed.view->selection.count == 1 && !top_line;
 }
 
 void open_below(void)
 {
-    open_lines(true);
+    open_lines(true, true);
 }
 
 void open_above(void)
 {
-    open_lines(false);
+    open_lines(false, true);
 }
 
 // ---- Typing
@@ -345,9 +344,10 @@ static void type_char(long cursor, Typed *typed)
     }
     buf_add_char(&typed->text, typed_char);
     bool same = closer == typed_char;
-    typed->paired = closer && !is_word(next) && !(same && is_word(before));
-    if (typed->paired)
+    if (closer && !is_word(next) && !(same && is_word(before))) {
         buf_add_char(&typed->text, closer);
+        typed->follows = 1;
+    }
 }
 
 static void type_tab(long cursor, Typed *typed)
@@ -437,7 +437,7 @@ static void insert_value(long cursor, Typed *typed)
 
 static void insert_from_register(int key)
 {
-    inserted_values = register_get(key);
+    inserted_values = values_in_register(key);
     inserted_so_far = 0;
     if (key < 256 && values_count(inserted_values) > 0)
         at_each_cursor(insert_value);
@@ -459,6 +459,7 @@ static const struct {
     {KEY_ENTER, 0, new_line},
     {CTRL('j'), 0, new_line},
     {KEY_TAB, 0, type_tab},
+    {KEY_SHIFT | KEY_TAB, 0, type_tab},
     {KEY_BACKSPACE, 0, delete_back},
     {KEY_SHIFT | KEY_BACKSPACE, 0, delete_back},
     {CTRL('h'), 0, delete_back},
@@ -529,8 +530,11 @@ void repeat_last_insert(void)
 {
     if (!ed.insert_entry || ed.insert_keys.failed)
         return;
-    const int *keys = (const int *)ed.insert_keys.data;
-    long key_count = ed.insert_keys.len / (long)sizeof *keys;
+    // A copy, as what we do here may record keys of its own.
+    Buf typed = {0};
+    buf_add(&typed, ed.insert_keys.data, ed.insert_keys.len);
+    const int *keys = (const int *)typed.data;
+    long key_count = typed.len / (long)sizeof *keys;
     long times = repeat_count();
     for (; times > 0; times--) {
         ed.count = 0;
@@ -547,6 +551,7 @@ void repeat_last_insert(void)
         if (ed.mode == MODE_INSERT)
             leave_insert_mode();
     }
+    buf_free(&typed);
 }
 
 void record_macro(void)
@@ -558,7 +563,8 @@ void record_macro(void)
         return;
     }
     Values macro = {0};
-    values_add(&macro, ed.macro_keys.data, ed.macro_keys.len - 1); // not the Q that ended it
+    bool typed_q = ed.replay_depth == 0; // it ended the macro, so it isn't part of it
+    values_add(&macro, ed.macro_keys.data, ed.macro_keys.len - (typed_q ? 1 : 0));
     bool kept = !ed.macro_keys.failed && register_set(ed.macro_register, &macro);
     if (kept)
         show_status("Recorded to register [%c]", ed.macro_register);
@@ -585,6 +591,7 @@ void replay_macro(void)
     buf_add(&keys, first, len);
     long times = repeat_count();
     ed.replaying[name] = true;
+    ed.replay_depth++;
     ed.count = 0;
     ed.chosen_register = 0;
     for (; times > 0 && !keys.failed; times--) {
@@ -593,5 +600,6 @@ void replay_macro(void)
             editor_key(key);
     }
     ed.replaying[name] = false;
+    ed.replay_depth--;
     buf_free(&keys);
 }

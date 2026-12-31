@@ -120,6 +120,7 @@ static bool read_document(Document *doc, const char *full_name)
     }
     document_set_language(doc, language_for(full_name));
     guess_indent(doc);
+    doc->crlf = text_uses_crlf(&doc->text);
     return true;
 }
 

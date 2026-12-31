@@ -10,6 +10,11 @@
 #define MACRO_REGISTER '@'
 #define NO_REGISTER '_' // throws away what is put in it
 
+// These can only be read.
+#define NUMBERS_REGISTER '#'  // 1, 2, 3... one for each selection
+#define CONTENTS_REGISTER '.' // the text of the selections
+#define NAME_REGISTER '%'     // the file's name
+
 typedef struct {
     Buf text;  // every value, one after another
     Buf ends;  // where each value ends, as longs
