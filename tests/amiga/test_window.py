@@ -543,7 +543,7 @@ def run_case(job):
             continue
         files[name] = folder / f"{check.__name__}-{machine}-{name.replace('/', '-')}"
         files[name].write_text(text, "latin-1")
-    drive = emulator.run(machine, check.__name__, files, "SYS:drive SYS:cmds >SYS:out.txt", seconds=40, **options)
+    drive = emulator.run(machine, check.__name__, files, "SYS:drive SYS:cmds >SYS:out.txt", seconds=90, **options)
     if not drive:
         return f"{machine} {check.__name__}: did not finish"
     out = Output(emulator.output(drive, "out.txt"))

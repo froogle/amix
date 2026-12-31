@@ -184,7 +184,7 @@ static void anywhere_in_broken_programs(void)
     static const char *const texts[] = {
         "f(a, [b {c) ] // x\n } /* y", "template <int f() : {} { ( \"a", "struct { } class A : { enum , , = } ;", "x) } ] {,=:} (,) ((", "def f(:\n  [a for,\n class A\n def",
         "lambda : {a:,**} (lambda x\n#", "@\n\\\nasync def\n  x: (,)", "#define A {\\\n(b,\n[c] {d}\n",
-        "f([n), 1])", "v[(i] + 1)];", "B{\n\"\"#}\n", "{a #b, (c}, d) #",
+        "f([n), 1])", "nt([)1])", "v[(i] + 1)];", "B{\n\"\"#}\n", "{a #b, (c}, d) #",
     };
     static const Language *const languages[] = {&language_c, &language_cpp, &language_python};
     static const char kinds[] = "ftacTem";

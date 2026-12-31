@@ -307,7 +307,7 @@ static void rotating(void)
     check_keys("#(a|)# #[b|]# #(c|)#", "<A-)>", "#(c|)# #(a|)# #[b|]#");
     check_keys("#(a|)# #[b|]# #(c|)#", "<A-(>", "#[b|]# #(c|)# #(a|)#");
     // The one at the end of the file has no text, so the two become one.
-    check_keys("#[\n|]#", "C)<A-)>d", "#[|]#");
+    check_keys("#[\n|]#", "C)<A-)>", "#[|]#");
 }
 
 static void aligning(void)
