@@ -188,10 +188,6 @@ static void step_run(Document *doc, const Step *s, bool undo)
         if (i == 0)
             doc->last_change = change.at;
         moved += change.added - change.gone;
-        if (doc->on_change) {
-            long start = change.at + moved - change.added + change.gone;
-            doc->on_change(doc, text_line_of(&doc->text, start), text_line_of(&doc->text, start + change.added));
-        }
     }
     for (View *view = doc->views; view; view = view->next_on_doc)
         carry_view(view, s, undo);
@@ -530,12 +526,15 @@ void document_free(Document *doc)
     if (h->pending)
         revision_free(&h->open);
     text_free(&doc->text);
+    states_free(&doc->states);
     buf_free(&doc->path);
     memset(doc, 0, sizeof *doc);
 }
 
 void document_set_language(Document *doc, const Language *language)
 {
+    if (language != doc->language)
+        highlight_restart(doc);
     doc->language = language;
     doc->tab_width = language->tab_width;
     doc->indent_with_tabs = language->indent_width == 0;

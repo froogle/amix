@@ -4,6 +4,8 @@
 
 #include <stdbool.h>
 
+#include "line_state.h"
+
 typedef struct {
     const char *name;
     const char *endings;            // of the names of its files, with spaces between
@@ -12,6 +14,7 @@ typedef struct {
     int tab_width;                  // columns between tab stops
     int indent_width;               // spaces in one indent; 0 for a tab
     const char *indent_after;       // a line ending in one of these indents the next one
+    HighlightLine *highlight;       // NULL when it has no colours
 } Language;
 
 // Known by the file's name, or else plain text.

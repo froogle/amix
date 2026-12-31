@@ -2,13 +2,13 @@
 
 #include <string.h>
 
-const Language language_text = {"text", "", 0, {0}, 4, 0, ""};
-const Language language_c = {"c", "c", "//", {0}, 2, 2, "{(["};
+const Language language_text = {"text", "", 0, {0}, 4, 0, "", NULL};
+const Language language_c = {"c", "c", "//", {0}, 2, 2, "{([", highlight_c};
 const Language language_cpp = {
     "cpp", "cc hh c++ cpp hpp h ipp tpp cxx hxx ixx txx ino C H cu cuh cppm h++ ii inl hpp.in h.in",
-    "//", {"///", "//!"}, 2, 2, "{(["};
+    "//", {"///", "//!"}, 2, 2, "{([", highlight_cpp};
 const Language language_python = {
-    "python", "py pyi py3 pyw ptl rpy cpy ipy pyt", "#", {0}, 4, 4, "{([:"};
+    "python", "py pyi py3 pyw ptl rpy cpy ipy pyt", "#", {0}, 4, 4, "{([:", NULL};
 
 static bool ends_with(const char *path, const char *ending, size_t len)
 {

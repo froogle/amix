@@ -10,12 +10,15 @@
 
 #include <stdbool.h>
 
-// The highlighter's state at the start of a line is kept with the line.
-#define STATE_UNKNOWN 0xffff
+// The highlighter's state at the start of a line is kept with the line. It is
+// stale when the lines above have changed since it was worked out.
+#define STATE_UNKNOWN 0x7fff
+#define MAX_STATES 0x7fff
 
 typedef struct {
     long start;
-    unsigned short state;
+    unsigned short state : 15;
+    unsigned short stale : 1;
 } Line;
 
 typedef struct {
@@ -23,6 +26,8 @@ typedef struct {
     long cap, gap, gap_len;
     Line *lines;
     long line_cap, line_gap, line_gap_len;
+    long stale_count; // lines whose state is stale...
+    long first_stale; // ...and none of them comes before this one
 } Text;
 
 bool text_init(Text *t, const char *data, long len);
@@ -53,8 +58,14 @@ bool text_line_is_long(const Text *t, long line);
 // Screen column of pos, counting tabs.
 long text_column(const Text *t, long pos, int tab_width);
 
+// STATE_UNKNOWN if it was never worked out.
 int text_state(const Text *t, long line);
+// It isn't stale any more. If it is another than before, the line below is.
 void text_set_state(Text *t, long line, int state);
+// The first line whose state is stale, or how many lines there are.
+long text_first_stale(Text *t);
+// Every state but the first line's is unknown again. That one is always 0.
+void text_forget_states(Text *t);
 
 // Room for a coming change. After it says yes, text_replace can't fail.
 bool text_reserve(Text *t, long extra_bytes, long extra_lines);

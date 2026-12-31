@@ -19,8 +19,9 @@ HOST_OBJ = $(CORE:src/%.c=build/host/%.o) $(patsubst tests/host/%.c,build/host/h
 test_binaries = $(patsubst tests/%.c,build/host/%,$(1))
 
 # make compare    play random keys in amix and in the real Helix, and compare
+# make compare-colours FILES="a.c b.cpp"    colour these in both, and compare
 
-.PHONY: test check host-tests amiga-tests window-tests compare clean
+.PHONY: test check host-tests amiga-tests window-tests compare compare-colours clean
 .SECONDARY:
 
 test: $(call test_binaries,$(T))
@@ -96,7 +97,10 @@ window-tests: build/amiga/amix build/amiga/tests/drive
 compare: build/host/play
 	python3 tests/compare/compare_helix.py $(CASES)
 
-build/host/play: tests/compare/play.c $(filter-out build/host/harness.o,$(HOST_OBJ)) build/host/harness_only.o
+compare-colours: build/host/colours
+	python3 tests/compare/compare_colours.py $(FILES)
+
+build/host/play build/host/colours: build/host/%: tests/compare/%.c $(filter-out build/host/harness.o,$(HOST_OBJ)) build/host/harness_only.o
 	$(CC_HOST) $(HOST_FLAGS) -o $@ $^
 
 build/host/harness_only.o: tests/harness.c $(HEADERS)

@@ -6,6 +6,7 @@
 #ifndef DOCUMENT_H
 #define DOCUMENT_H
 
+#include "highlight.h"
 #include "language.h"
 #include "memory.h"
 #include "platform.h"
@@ -84,8 +85,7 @@ struct Document {
     long saved_id;       // the revision that is on disk
     View *views;
     long last_change;    // where the latest edit was, for goto-last-change
-    // Called after lines first..last were rewritten, for the highlighter.
-    void (*on_change)(Document *doc, long first_line, long last_line);
+    LineStates states;   // what the highlighter knows at the start of each line
 };
 
 bool document_init(Document *doc, const char *data, long len);

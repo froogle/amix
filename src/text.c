@@ -17,7 +17,7 @@ bool text_init(Text *t, const char *data, long len)
     memset(t, 0, sizeof *t);
     if (!text_reserve(t, len, 1 + count_newlines(data, len)))
         return false;
-    t->lines[0] = (Line){0, STATE_UNKNOWN};
+    t->lines[0] = (Line){0, 0, false};
     t->line_gap = 1;
     t->line_gap_len--;
     text_replace(t, 0, 0, data, len);
@@ -148,9 +148,45 @@ int text_state(const Text *t, long line)
     return line_entry(t, line)->state;
 }
 
+static void mark_stale(Text *t, long line)
+{
+    if (line >= text_line_count(t))
+        return;
+    Line *entry = line_entry(t, line);
+    if (!entry->stale)
+        t->stale_count++;
+    entry->stale = true;
+    if (line < t->first_stale)
+        t->first_stale = line;
+}
+
 void text_set_state(Text *t, long line, int state)
 {
-    line_entry(t, line)->state = state;
+    Line *entry = line_entry(t, line);
+    if (entry->stale)
+        t->stale_count--;
+    entry->stale = false;
+    if (entry->state == state)
+        return;
+    entry->state = state;
+    mark_stale(t, line + 1);
+}
+
+long text_first_stale(Text *t)
+{
+    if (t->stale_count == 0)
+        t->first_stale = text_line_count(t);
+    while (t->first_stale < text_line_count(t) && !line_entry(t, t->first_stale)->stale)
+        t->first_stale++;
+    return t->first_stale;
+}
+
+void text_forget_states(Text *t)
+{
+    for (long line = 1; line < text_line_count(t); line++) {
+        line_entry(t, line)->state = STATE_UNKNOWN;
+        mark_stale(t, line);
+    }
 }
 
 static void move_gap(Text *t, long pos)
@@ -231,18 +267,24 @@ void text_replace(Text *t, long pos, long old_len, const char *new_text, long ne
 {
     move_gap(t, pos);
     move_line_gap(t, text_line_of(t, pos) + 1);
-    while (t->line_gap < text_line_count(t) && text_line_start(t, t->line_gap) <= pos + old_len)
+    while (t->line_gap < text_line_count(t) && text_line_start(t, t->line_gap) <= pos + old_len) {
+        t->stale_count -= line_entry(t, t->line_gap)->stale;
         t->line_gap_len++;
+    }
     t->gap_len += old_len;
 
     if (new_len > 0)
         memcpy(t->bytes + t->gap, new_text, new_len);
     t->gap += new_len;
     t->gap_len -= new_len;
+    if (t->first_stale > t->line_gap)
+        t->first_stale = t->line_gap;
     for (long i = 0; i < new_len; i++) {
         if (new_text[i] != '\n')
             continue;
-        t->lines[t->line_gap++] = (Line){pos + i + 1, STATE_UNKNOWN};
+        t->lines[t->line_gap++] = (Line){pos + i + 1, STATE_UNKNOWN, true};
         t->line_gap_len--;
+        t->stale_count++;
     }
+    mark_stale(t, t->line_gap);
 }
