@@ -12,18 +12,11 @@
 
 #define FOLDER "build/files"
 
-static void put_file(const char *path, const char *text)
-{
-    FILE *file = fopen(path, "wb");
-    fwrite(text, 1, strlen(text), file);
-    fclose(file);
-}
-
 static void put_theme(const char *name, const char *text)
 {
     char path[100];
     snprintf(path, sizeof path, FOLDER "/themes/%s.toml", name);
-    put_file(path, text);
+    put_text(path, text);
 }
 
 // ---- TOML
@@ -221,7 +214,7 @@ static void bad_themes(void)
 static void check_settings(const char *text, const char *message, int line)
 {
     if (text)
-        put_file(FOLDER "/config.toml", text);
+        put_text(FOLDER "/config.toml", text);
     buf_clear(&ed.status);
     theme_use_default();
     settings_load();

@@ -19,7 +19,7 @@ static long leading(const Text *t, long line, int blank)
     long pos = text_line_start(t, line);
     while (text_at(t, pos) == blank)
         pos++;
-    return first_nonblank(t, line) == text_line_end(t, line) ? 0 : pos - text_line_start(t, line);
+    return line_is_blank(t, line) ? 0 : pos - text_line_start(t, line);
 }
 
 // Look at how much deeper each line is than the one above, and take the
@@ -32,8 +32,7 @@ static void guess_indent(Document *doc)
     bool above_is_tabs = false;
     long lines = text_line_count(t);
     for (long line = 0; line < lines && line < LINES_TO_LOOK_AT; line++) {
-        bool blank = first_nonblank(t, line) == text_line_end(t, line);
-        if (blank)
+        if (line_is_blank(t, line))
             continue;
         bool is_tabs = text_at(t, text_line_start(t, line)) == '\t';
         long depth = leading(t, line, is_tabs ? '\t' : ' ');
@@ -72,6 +71,12 @@ void use_language(Document *doc, const Language *language)
 }
 
 // ---- Opening
+
+bool is_file(const char *path)
+{
+    FileInfo info;
+    return platform_file_info(path, &info) && info.exists && !info.is_folder;
+}
 
 bool is_folder(const char *path)
 {

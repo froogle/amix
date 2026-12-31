@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "commands.h"
+#include "motion.h"
 
 static bool same_letter(char a, char b)
 {

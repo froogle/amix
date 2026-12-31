@@ -18,6 +18,23 @@ bool is_blank_char(int c)
     return char_kind(c) == CHAR_BLANK;
 }
 
+int lower_case(int c)
+{
+    bool capital = (c >= 'A' && c <= 'Z') || (c >= 0xc0 && c <= 0xde && c != 0xd7);
+    return capital ? c + 32 : c;
+}
+
+int upper_case(int c)
+{
+    bool small = (c >= 'a' && c <= 'z') || (c >= 0xe0 && c <= 0xfe && c != 0xf7);
+    return small ? c - 32 : c;
+}
+
+int other_case(int c)
+{
+    return lower_case(c) != c ? lower_case(c) : upper_case(c);
+}
+
 static bool is_boundary(CharKind a, CharKind b, bool big)
 {
     bool both_solid = (a == CHAR_WORD || a == CHAR_PUNCTUATION) && (b == CHAR_WORD || b == CHAR_PUNCTUATION);
@@ -120,6 +137,11 @@ long first_nonblank(const Text *t, long line)
     while (is_blank_char(text_at(t, pos)))
         pos++;
     return pos;
+}
+
+bool line_is_blank(const Text *t, long line)
+{
+    return first_nonblank(t, line) == text_line_end(t, line);
 }
 
 long last_real_line(const Text *t)

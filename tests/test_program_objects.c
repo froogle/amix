@@ -178,25 +178,26 @@ static void stopped_halfway(void)
     check(stopped > 3 && stopped < 39);
 }
 
-// Something odd at every place must not go outside the text.
+// Something odd at every place must not go outside the text, nor go on for ever.
 static void anywhere_in_broken_programs(void)
 {
     static const char *const texts[] = {
         "f(a, [b {c) ] // x\n } /* y", "template <int f() : {} { ( \"a", "struct { } class A : { enum , , = } ;", "x) } ] {,=:} (,) ((", "def f(:\n  [a for,\n class A\n def",
         "lambda : {a:,**} (lambda x\n#", "@\n\\\nasync def\n  x: (,)", "#define A {\\\n(b,\n[c] {d}\n",
+        "f([n), 1])", "v[(i] + 1)];", "B{\n\"\"#}\n", "{a #b, (c}, d) #",
     };
     static const Language *const languages[] = {&language_c, &language_cpp, &language_python};
-    static const char kinds[] = "ftacTe";
+    static const char kinds[] = "ftacTem";
     for (unsigned i = 0; i < 3 * sizeof texts / sizeof *texts; i++) {
         const char *text = texts[i / 3];
         editor_init(40, 12);
         show_document(add_document(text, strlen(text)));
         document_set_language(ed.view->doc, languages[i % 3]);
         for (unsigned pos = 0; pos <= strlen(text); pos++)
-            for (int k = 0; k < 4 * 6; k++) {
+            for (int k = 0; k < 4 * 7; k++) {
                 static const char *const keys[] = {"mi", "ma", "]", "["};
                 char press_these[8];
-                snprintf(press_these, sizeof press_these, "%s%c", keys[k / 6], kinds[k % 6]);
+                snprintf(press_these, sizeof press_these, "%s%c", keys[k / 7], kinds[k % 7]);
                 Selection at = {0};
                 selection_add(&at, range_make(pos, pos));
                 set_selection(&at);
@@ -206,6 +207,13 @@ static void anywhere_in_broken_programs(void)
             }
         close_editor();
     }
+}
+
+// Only a # at the start of its line begins a directive.
+static void a_hash_in_a_list(void)
+{
+    check_c("B{\n\"\"#}#[\n|]#", "[e", "B{\n#[|\"\"#]#}\n");
+    check_c("B{\n\"\"#}#[\n|]#", "[a", "B{\n\"\"#}#[\n|]#");
 }
 
 void tests(void)
@@ -220,4 +228,5 @@ void tests(void)
     going_there();
     stopped_halfway();
     anywhere_in_broken_programs();
+    a_hash_in_a_list();
 }

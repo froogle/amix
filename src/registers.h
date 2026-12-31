@@ -34,7 +34,7 @@ bool register_set(int name, Values *values);
 // Puts this value before those that are there, and forgets the oldest of many.
 bool register_push(int name, const char *text, long len);
 const Values *register_get(int name);
-// What went wrong in the last of these two calls, or NULL.
+// What went wrong in the last register_set, register_push or register_get, or NULL.
 const char *register_problem(void);
 void registers_free(void);
 

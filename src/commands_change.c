@@ -14,14 +14,6 @@ static const Selection *ranges_now(void)
     return &ed.view->selection;
 }
 
-static void copy_range(Buf *to, long from, long until)
-{
-    if (!buf_reserve(to, until - from))
-        return;
-    text_copy(current_text(), from, until - from, to->data + to->len);
-    to->len += until - from;
-}
-
 // ---- Registers and yanking
 
 void use_register(int key)
@@ -40,7 +32,7 @@ static Values selected_text(void)
     Values values = {0};
     const Selection *s = ranges_now();
     for (long i = 0; i < s->count; i++) {
-        copy_range(&values.text, range_from(s->ranges[i]), range_to(s->ranges[i]));
+        text_add_to(&values.text, current_text(), range_from(s->ranges[i]), range_to(s->ranges[i]));
         buf_add(&values.ends, &values.text.len, sizeof(long));
     }
     return values;
@@ -160,7 +152,7 @@ void rewrite_ranges(bool (*rewrite)(const char *old, long len, Buf *to))
         long from = range_from(s->ranges[i]), to = range_to(s->ranges[i]);
         buf_clear(&old);
         buf_clear(&fresh);
-        copy_range(&old, from, to);
+        text_add_to(&old, current_text(), from, to);
         long new_len = to - from;
         if (old.len > 0 && rewrite(old.data, old.len, &fresh)) {
             edit_add(&edits, from, to, fresh.data, fresh.len);
@@ -206,23 +198,6 @@ void replace_with_char(void)
     ed.on_key = replace_with_typed;
 }
 
-int lower_case(int c)
-{
-    bool capital = (c >= 'A' && c <= 'Z') || (c >= 0xc0 && c <= 0xde && c != 0xd7);
-    return capital ? c + 32 : c;
-}
-
-static int upper(int c)
-{
-    bool small = (c >= 'a' && c <= 'z') || (c >= 0xe0 && c <= 0xfe && c != 0xf7);
-    return small ? c - 32 : c;
-}
-
-static int switched(int c)
-{
-    return lower_case(c) != c ? lower_case(c) : upper(c);
-}
-
 static int (*change_case)(int c);
 
 // How many bytes the UTF-8 character here takes, or 1 if it isn't one.
@@ -258,7 +233,7 @@ static void change_every_case(int (*how)(int c))
 
 void switch_case(void)
 {
-    change_every_case(switched);
+    change_every_case(other_case);
 }
 
 void make_lowercase(void)
@@ -268,7 +243,7 @@ void make_lowercase(void)
 
 void make_uppercase(void)
 {
-    change_every_case(upper);
+    change_every_case(upper_case);
 }
 
 // ---- Numbers
@@ -493,7 +468,7 @@ void yank_main_to_clipboard(void)
 {
     Range main = selection_primary(ranges_now());
     Values values = {0};
-    copy_range(&values.text, range_from(main), range_to(main));
+    text_add_to(&values.text, current_text(), range_from(main), range_to(main));
     buf_add(&values.ends, &values.text.len, sizeof(long));
     register_set(CLIPBOARD_REGISTER, &values);
     if (register_problem())
@@ -535,6 +510,8 @@ static void rotate_contents(long by)
         replaced = 0;
         ed.count = 0;
         rewrite_ranges(take_replacement);
+        // An empty one at the end of the file may have joined the one before.
+        count = ranges_now()->count;
         ed.view->selection.primary = ((ranges_now()->primary + by) % count + count) % count;
     }
     values_free(&values);
@@ -568,14 +545,9 @@ static void each_line(void (*visit)(EditList *edits, long line), EditList *edits
     }
 }
 
-static bool is_empty_line(long line)
-{
-    return first_nonblank(current_text(), line) == text_line_end(current_text(), line);
-}
-
 static void indent_line(EditList *edits, long line)
 {
-    if (is_empty_line(line))
+    if (line_is_blank(current_text(), line))
         return;
     const Document *doc = ed.view->doc;
     Buf unit = {0};
@@ -678,7 +650,7 @@ static long comment_column;
 static void look_for_comment(EditList *edits, long line)
 {
     (void)edits;
-    if (is_empty_line(line))
+    if (line_is_blank(current_text(), line))
         return;
     long pos = first_nonblank(current_text(), line);
     long column = pos - text_line_start(current_text(), line);
@@ -689,7 +661,7 @@ static void look_for_comment(EditList *edits, long line)
 
 static void add_comment(EditList *edits, long line)
 {
-    if (is_empty_line(line))
+    if (line_is_blank(current_text(), line))
         return;
     long pos = text_line_start(current_text(), line) + comment_column;
     char mark[8];
@@ -700,7 +672,7 @@ static void add_comment(EditList *edits, long line)
 
 static void remove_comment(EditList *edits, long line)
 {
-    if (is_empty_line(line))
+    if (line_is_blank(current_text(), line))
         return;
     long pos = first_nonblank(current_text(), line);
     long end = pos + strlen(comment_mark());
@@ -856,62 +828,70 @@ void toggle_comments(void)
 
 // ---- Aligning
 
-// Selections on one line are columns. Pad each so its cursor lines up with
-// the same column on the other lines.
+// Pad the nth selection of each line so that all their cursors are as far to
+// the right as the furthest. False when no line has that many.
+static bool pad_column(const Selection *s, long *pad, long nth)
+{
+    const Text *t = current_text();
+    long furthest = -1;
+    for (int pass = 0; pass < 2; pass++) {
+        long line = -1, seen = 0, pushed = 0;
+        for (long i = 0; i < s->count; i++) {
+            long head = range_cursor(t, s->ranges[i]), here = text_line_of(t, head);
+            if (here != line)
+                seen = pushed = 0;
+            line = here;
+            long column = text_column(t, head, ed.view->doc->tab_width) + pushed;
+            pushed += pad[i];
+            if (seen++ != nth)
+                continue;
+            if (pass == 1)
+                pad[i] = furthest - column;
+            else if (column > furthest)
+                furthest = column;
+        }
+    }
+    return furthest >= 0;
+}
+
+static void add_pads(EditList *edits, const Selection *s, const long *pad)
+{
+    for (long i = 0; i < s->count; i++) {
+        Buf blanks = {0};
+        while (blanks.len < pad[i] && !blanks.failed)
+            buf_add_char(&blanks, ' ');
+        edits->failed = edits->failed || blanks.failed;
+        if (blanks.len > 0)
+            edit_add(edits, range_from(s->ranges[i]), range_from(s->ranges[i]), blanks.data, blanks.len);
+        buf_free(&blanks);
+    }
+}
+
+// Selections on one line are columns.
 void align_selections(void)
 {
-    Text *t = current_text();
+    const Text *t = current_text();
     const Selection *s = ranges_now();
+    Buf pads = {0};
+    long none = 0;
     for (long i = 0; i < s->count; i++) {
         if (text_line_of(t, s->ranges[i].anchor) != text_line_of(t, s->ranges[i].head)) {
             show_error("align cannot work with multi line selections");
+            buf_free(&pads);
             return;
         }
-    }
-    Buf pads = {0};
-    long none = 0;
-    for (long i = 0; i < s->count; i++)
         buf_add(&pads, &none, sizeof none);
+    }
     if (pads.failed) {
         buf_free(&pads);
         show_error("Out of memory");
         return;
     }
     long *pad = (long *)pads.data;
-    bool more = true;
-    for (long nth = 0; more; nth++) {
-        // First find the furthest nth column, then push the others out to it.
-        long furthest = 0;
-        more = false;
-        for (int pass = 0; pass < 2; pass++) {
-            long line = -1, seen = 0, pushed = 0;
-            for (long i = 0; i < s->count; i++) {
-                long head = range_cursor(t, s->ranges[i]), here = text_line_of(t, head);
-                if (here != line)
-                    seen = pushed = 0;
-                line = here;
-                long column = text_column(t, head, ed.view->doc->tab_width) + pushed;
-                pushed += pad[i];
-                if (seen++ != nth)
-                    continue;
-                more = true;
-                if (pass == 0 && column > furthest)
-                    furthest = column;
-                if (pass == 1)
-                    pad[i] = furthest - column;
-            }
-        }
+    for (long nth = 0; pad_column(s, pad, nth); nth++) {
     }
     EditList edits = {0};
-    for (long i = 0; i < s->count; i++) {
-        Buf blanks = {0};
-        while (blanks.len < pad[i] && !blanks.failed)
-            buf_add_char(&blanks, ' ');
-        edits.failed = edits.failed || blanks.failed;
-        if (blanks.len > 0)
-            edit_add(&edits, range_from(s->ranges[i]), range_from(s->ranges[i]), blanks.data, blanks.len);
-        buf_free(&blanks);
-    }
+    add_pads(&edits, s, pad);
     buf_free(&pads);
     apply_edits(&edits, NULL);
     exit_select_mode();

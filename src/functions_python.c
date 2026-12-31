@@ -76,8 +76,7 @@ static long last_line_of_body(Document *doc, long line, int indent, bool is_bloc
             may_be_over = true;
         if (kind == STATEMENT_LINE)
             may_be_over = false;
-        bool is_empty = first_nonblank(&doc->text, line) == text_line_end(&doc->text, line);
-        if (!is_empty && !(kind == COMMENT_LINE && may_be_over))
+        if (!line_is_blank(&doc->text, line) && !(kind == COMMENT_LINE && may_be_over))
             last = line;
     }
     return last;

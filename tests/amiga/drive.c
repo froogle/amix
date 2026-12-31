@@ -324,7 +324,10 @@ static void time_while_busy(const char *keys)
     press_at_once("j");
     wait_until_taken();
     long taken = (ticks() - start) * 20;
-    printf("time %ld ms until taken, then %s\n", taken, is_resting() ? "resting" : "busy");
+    // It also sleeps for a moment while it works, so look twice.
+    bool rests = is_resting();
+    Delay(2);
+    printf("time %ld ms until taken, then %s\n", taken, rests && is_resting() ? "resting" : "busy");
 }
 
 static long pens_in_use(void)

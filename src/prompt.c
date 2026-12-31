@@ -130,10 +130,8 @@ static void insert_word_under_cursor(void)
     while (char_kind(text_at(t, to)) == kind)
         to++;
     Buf word = {0};
-    if (buf_reserve(&word, to - from)) {
-        text_copy(t, from, to - from, word.data);
-        insert(word.data, to - from);
-    }
+    text_add_to(&word, t, from, to);
+    insert(buf_string(&word), word.len);
     buf_free(&word);
 }
 

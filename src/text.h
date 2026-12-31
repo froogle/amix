@@ -10,6 +10,8 @@
 
 #include <stdbool.h>
 
+#include "memory.h"
+
 // The highlighter's state at the start of a line is kept with the line. It is
 // stale when the lines above have changed since it was worked out.
 #define STATE_UNKNOWN 0x7fff
@@ -39,6 +41,7 @@ long text_line_count(const Text *t);
 // The byte at pos, or -1 outside the text.
 int text_at(const Text *t, long pos);
 void text_copy(const Text *t, long pos, long len, char *to);
+void text_add_to(Buf *to, const Text *t, long from, long until);
 // The bytes from pos up to the gap or the end, without copying.
 const char *text_run(const Text *t, long pos, long *len);
 

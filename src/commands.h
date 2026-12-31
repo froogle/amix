@@ -95,7 +95,6 @@ void paste_before(void);
 // Give each range new text made from its old text, and select the result. An
 // empty range stays as it is.
 void rewrite_ranges(bool (*rewrite)(const char *old, long len, Buf *to));
-int lower_case(int c);
 void switch_case(void);
 void make_lowercase(void);
 void make_uppercase(void);

@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "buffers.h"
+#include "failing.h"
 #include "prompt.h"
 #include "registers.h"
 #include "render.h"
@@ -245,6 +246,22 @@ static void a_big_text(void)
     close_editor();
 }
 
+static void stopping_a_long_search(void)
+{
+    static const char *const keys[] = {"/needl.<ret>", "%s needle<ret>", "n"};
+    for (int i = 0; i < 3; i++) {
+        start_big();
+        press("/needle<ret>gg");
+        platform_escape_after = 5;
+        press(keys[i]);
+        // The Esc is used up, so it does nothing else.
+        check(platform_escape_after == 0 && !platform_escape_waits);
+        check(!found_the_needle() && !editor_has_work());
+        check_text(buf_string(&ed.status), "Search stopped");
+        close_editor();
+    }
+}
+
 static void scrolling(void)
 {
     Buf text = {0};
@@ -363,6 +380,7 @@ void tests(void)
     lines_entered_before();
     live_preview();
     a_big_text();
+    stopping_a_long_search();
     scrolling();
     escape_puts_the_view_back();
     a_huge_count();

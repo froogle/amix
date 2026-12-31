@@ -9,6 +9,8 @@
 // when it can't be read.
 Document *open_document(const char *path);
 
+// Both are false when nothing has that name.
+bool is_file(const char *path);
 bool is_folder(const char *path);
 
 // The one that has this file, by its full name. NULL when it isn't open.

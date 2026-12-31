@@ -258,9 +258,12 @@ def typing_in_python(out):
     assert max(out.times) <= (400 if slow else 150), out.times
 
 
-# The /* changes the colours of every line, which takes seconds.
+# The /* changes the colours of every line, which takes seconds. The wait is for
+# those in sight: a key pressed while they are drawn has to wait for that.
 @case("""start SYS:amix SYS:many.c
-busy i/*<esc>""", SLOW)
+press i/*<esc>
+wait 60
+busy h""", SLOW)
 def keys_while_colouring(out):
     assert "then busy" in out.text, out.text
     assert out.times[0] <= (400 if "a600" in out.machine else 150), out.times

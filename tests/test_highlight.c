@@ -1,5 +1,5 @@
-// The colours of C and C++. compare_colours.py checks many more lines against
-// the real Helix; these are the cases that must keep working.
+// The colours of C, C++ and Python. compare_colours.py checks many more lines
+// against the real Helix; these are the cases that must keep working.
 #include <stdlib.h>
 #include <string.h>
 

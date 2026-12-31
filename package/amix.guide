@@ -149,8 +149,8 @@
     C-a C-x   add one to the number, take one off
     .         do the last insert again
     u U       undo, redo
-    A-u A-U   back and forward through everything you ever
-              had
+    A-u A-U   back and forward through all changes it still
+              has
     Q q       record keys until the next Q, play them
     "         and a letter: use that register for the next
               y, d or p
@@ -250,8 +250,9 @@
 @NODE Typed "Typed commands"
 
   Type : and the name. Tab completes names of commands,
-  files and more. A ! after some of them does it even if
-  something isn't saved.
+  files and more. A ! after some of them does it anyway:
+  :q! leaves without saving, :w! writes over a file that
+  another program changed.
 
   @{b}Files@{ub}
     :w :write           save. With a name: as that file.
@@ -307,7 +308,8 @@
   They are in ENVARC:amix/config.toml:  :config-open  opens
   it, and :config-reload  uses what you changed. It has the
   format of Helix, so you can copy your own from another
-  machine. amix names what it doesn't know.
+  machine. amix names the first thing it doesn't know, and
+  counts the rest.
 
     theme                  default, codecraft, amix-light...
     [editor]
@@ -340,13 +342,13 @@
     - other languages than C, C++ and Python
     - keys of your own
     - the keys that walk through a syntax tree (A-o A-i A-n
-      A-p), = and :format
+      A-p A-a A-I A-e A-b), = and :format
     - going back in time by minutes: :earlier takes steps
 
   @{b}Other than in Helix@{ub}
-    - Lists take the whole window. .gitignore isn't looked
-      at. Icons, packed files, disk images and names with a
-      dot in front aren't listed.
+    - Lists take the whole window. Space f and Space / don't
+      look at .gitignore, and leave out icons, packed files,
+      disk images and names with a dot in front.
     - "+ and "* are both the Amiga's clipboard.
     - :move never writes over a file.
     - A shell command that fails never changes the text.

@@ -338,6 +338,8 @@ bool completion_shown(Completion *shown)
     long len = command_name_length(line->data, line->len);
     if (phase != FOUND)
         return false;
-    *shown = (Completion){count, chosen, find_typed_command(line->data, len), len > 0 && line->data[len - 1] == '!'};
+    const TypedCommand *command = find_typed_command(line->data, len);
+    bool force = command && command->force_help && line->data[len - 1] == '!';
+    *shown = (Completion){count, chosen, command, force};
     return count > 0 || shown->command;
 }

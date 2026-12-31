@@ -27,7 +27,7 @@ static bool has_capitals(const char *pattern, long len)
 {
     for (long i = 0; i < len; i++) {
         int c = (unsigned char)pattern[i];
-        if ((c >= 'A' && c <= 'Z') || (c >= 0xc0 && c <= 0xde && c != 0xd7))
+        if (lower_case(c) != c)
             return true;
     }
     return false;
@@ -56,11 +56,18 @@ static bool start_searching(SearchKind kind, bool extend, const char *pattern, l
     return true;
 }
 
-static void search_to_the_end(void)
+// False when Esc stopped it, and then it has said so.
+static bool search_to_the_end(void)
 {
-    while (is_searching && !search_continue(&search, SEARCHED_AT_ONCE)) {
-    }
+    while (is_searching && !search_continue(&search, SEARCHED_AT_ONCE))
+        if (platform_escape_is_waiting()) {
+            platform_drop_escape();
+            stop_searching();
+            show_error("Search stopped");
+            return false;
+        }
     is_searching = false;
+    return true;
 }
 
 // ---- With a pattern that is being typed
@@ -152,7 +159,10 @@ static void use_pattern(const char *pattern, long len)
     save_jump_from(&asked.before);
     if (is_shown)
         return;
-    search_to_the_end();
+    if (!search_to_the_end()) {
+        put_back();
+        return;
+    }
     bool found = search.result.count > 0 || search.result.failed;
     show_result();
     if (!found)
@@ -233,7 +243,8 @@ static void search_again(SearchKind kind)
     Range seen = selection_primary(&ed.view->selection);
     long since_seen = 0, next_to_keep = 1;
     for (long count = repeat_count(); count > 0; count--) {
-        search_to_the_end();
+        if (!search_to_the_end())
+            break;
         bool found = search.result.count > 0 || search.result.failed;
         if (!found) {
             show_error("No more matches");
@@ -313,7 +324,7 @@ static void use_selected(bool whole_words)
         too_big = range_to(s->ranges[i]) - range_from(s->ranges[i]) > MAX_REGEX_SIZE;
         if (!too_big)
             add_as_pattern(&one, s->ranges[i], whole_words);
-        if (!is_among(&patterns, &one)) {
+        if (!one.failed && !is_among(&patterns, &one)) {
             values_add(&patterns, buf_string(&one), one.len);
             if (i > 0)
                 buf_add_char(&all, '|');

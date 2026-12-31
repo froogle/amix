@@ -286,12 +286,6 @@ static bool read_whole(const char *path, Buf *text)
     return ok;
 }
 
-static bool is_file(const char *path)
-{
-    FileInfo info;
-    return platform_file_info(path, &info) && info.exists && !info.is_folder;
-}
-
 static void read_file(const CommandLine *line)
 {
     Buf text = {0};

@@ -306,6 +306,8 @@ static void rotating(void)
 {
     check_keys("#(a|)# #[b|]# #(c|)#", "<A-)>", "#(c|)# #(a|)# #[b|]#");
     check_keys("#(a|)# #[b|]# #(c|)#", "<A-(>", "#[b|]# #(c|)# #(a|)#");
+    // The one at the end of the file has no text, so the two become one.
+    check_keys("#[\n|]#", "C)<A-)>d", "#[|]#");
 }
 
 static void aligning(void)
@@ -316,6 +318,14 @@ static void aligning(void)
 static void several_on_one_line(void)
 {
     check_keys("#(a|)# #[b|]#\n", ">", "    #(a|)# #[b|]#\n");
+}
+
+// The first deletes the text in which the selections of the others begin.
+static void deleting_beside_other_cursors(void)
+{
+    check_keys("#[one|]# #(two|)# #(three|)#\nx\n", "a<C-k><esc>", "#[one|]#x\n");
+    check_keys("#[one|]# #(two|)# #(three|)#\nx\n", "a<C-k><esc>d", "#[x|]#\n");
+    check_keys("#[one|]# #(two|)# #(three|)# four\n", "a<A-d><esc>", "#[one|]#\n");
 }
 
 static void utf8_is_left_alone(void)
@@ -389,6 +399,7 @@ void tests(void)
     rotating();
     aligning();
     several_on_one_line();
+    deleting_beside_other_cursors();
     utf8_is_left_alone();
     no_room_for_new_lines();
     block_comments();

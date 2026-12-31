@@ -54,11 +54,7 @@ static void add_folder(Buf *to)
 static void add_selection(Buf *to)
 {
     Range r = selection_primary(&ed.view->selection);
-    long len = range_to(r) - range_from(r);
-    if (!buf_reserve(to, len))
-        return;
-    text_copy(current_text(), range_from(r), len, to->data + to->len);
-    to->len += len;
+    text_add_to(to, current_text(), range_from(r), range_to(r));
 }
 
 static const struct {

@@ -165,18 +165,10 @@ static void select_mode_and_splits(void)
     close_editor();
 }
 
-static int count_documents(void)
-{
-    int count = 0;
-    for (const Document *doc = ed.documents; doc; doc = doc->next)
-        count++;
-    return count;
-}
-
 static void going_between_buffers(void)
 {
     open_marked("on#[e|]#");
-    check(count_documents() == 1); // the empty one it started with is gone
+    check(count_buffers() == 1); // the empty one it started with is gone
     Document *two = add_document("two", 3);
     add_document("three", 5);
     press("gn");
@@ -214,12 +206,12 @@ static void which_buffers_are_dropped(void)
     Document *named = add_document("", 0);
     buf_add_string(&named->path, "name");
     press("gngn");
-    check(count_documents() == 2);
+    check(count_buffers() == 2);
     add_document("", 0);
     press("gpix<esc>dgn");
-    check(count_documents() == 3);
+    check(count_buffers() == 3);
     press("<C-w>nv<C-w>vgn"); // the scratch buffer is still in the other split
-    check(count_documents() == 4);
+    check(count_buffers() == 4);
     close_editor();
 }
 
@@ -244,9 +236,9 @@ static void new_scratch_buffers(void)
     editor_resize(80, 25);
     press("<C-w>nv");
     check_text(marked_text(), "#[|]#");
-    check(count_documents() == 2);
+    check(count_buffers() == 2);
     press("gn");
-    check(count_documents() == 1); // it was never used
+    check(count_buffers() == 1); // it was never used
     close_editor();
 }
 
@@ -331,7 +323,7 @@ static void when_memory_runs_out(void)
                 splits++;
             check(!failed || ed.status_is_error);
             // When only the place we came from is lost, the rest still happens.
-            check(!failed || (splits == 1 && count_documents() == 2) || (splits == 2 && count_documents() == 3));
+            check(!failed || (splits == 1 && count_buffers() == 2) || (splits == 2 && count_buffers() == 3));
             press("<C-w>o");
             editor_free();
         }

@@ -2,8 +2,6 @@
 
 #include <string.h>
 
-#include "memory.h"
-
 long count_newlines(const char *data, long len)
 {
     long count = 0;
@@ -46,6 +44,14 @@ int text_at(const Text *t, long pos)
     if (pos < 0 || pos >= text_len(t))
         return -1;
     return (unsigned char)t->bytes[pos < t->gap ? pos : pos + t->gap_len];
+}
+
+void text_add_to(Buf *to, const Text *t, long from, long until)
+{
+    if (!buf_reserve(to, until - from))
+        return;
+    text_copy(t, from, until - from, to->data + to->len);
+    to->len += until - from;
 }
 
 const char *text_run(const Text *t, long pos, long *len)

@@ -230,6 +230,9 @@ PairResult find_closest_pair(Document *doc, Range r, long nth, long *open, long 
             return PAIR_NOT_FOUND;
         *open = a < b ? a : b;
         *close = a < b ? b : a;
+        // With crossed brackets, the partner found may lie before where we began.
+        if (*close < from)
+            return PAIR_NOT_FOUND;
         bool holds_all = *open <= range_from(r) && *close >= range_to(r) - 1;
         if (holds_all)
             nth--;

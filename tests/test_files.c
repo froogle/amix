@@ -317,6 +317,8 @@ static void languages_by_name(void)
     check(language_for("a.C") == &language_cpp);
     check(language_for("a.h") == &language_cpp);
     check(language_for("a.b.py") == &language_python);
+    check(language_for("MAIN.CPP") == &language_cpp);
+    check(language_for("Test.Py") == &language_python);
     check(language_for("c") == &language_text);
     check(language_for("a.cc ") == &language_text);
     check(language_for("notes.txt") == &language_text);

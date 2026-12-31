@@ -48,14 +48,6 @@ static int count_splits(void)
     return count;
 }
 
-static int count_buffers(void)
-{
-    int count = 0;
-    for (Document *doc = ed.documents; doc; doc = doc->next)
-        count++;
-    return count;
-}
-
 // Press these in a.txt, and look at the message.
 static void check_says(const char *keys, const char *want, int line)
 {
@@ -482,7 +474,6 @@ static void theme_and_config(void)
     stop();
 }
 
-// With the Nth request for memory failing, nothing is lost and nothing leaks.
 static void the_tutor(void)
 {
     start();
@@ -494,6 +485,7 @@ static void the_tutor(void)
     stop();
 }
 
+// With the Nth request for memory failing, nothing is lost and nothing leaks.
 static void little_memory(void)
 {
     static const char *const lines[] = {":w c.txt<ret>", ":o b.c<ret>", ":vs b.c<ret>", ":bc!<ret>", ":reload<ret>", ":sort<ret>", ":reflow 5<ret>",

@@ -620,7 +620,8 @@ static void draw_completion(Grid *grid)
 static void put_name(Grid *grid, int x, int y, int end, const char *name, Style style)
 {
     int too_long = (int)strlen(name) - (end - x);
-    if (too_long > 0 && picker.kind->shows_ends) {
+    bool has_room = end - x > 3;
+    if (too_long > 0 && has_room && picker.kind->shows_ends) {
         x = put_text(grid, x, y, end, "...", style);
         name += too_long + 3;
     }

@@ -11,6 +11,7 @@
 typedef enum { MODE_NORMAL, MODE_SELECT, MODE_INSERT } Mode;
 
 // In the order of their names in settings.c.
+// LINE_NUMBERS_NONE isn't one of those: only tests use it.
 typedef enum { LINE_NUMBERS_ABSOLUTE, LINE_NUMBERS_RELATIVE, LINE_NUMBERS_NONE } LineNumbers;
 
 typedef struct {

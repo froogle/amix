@@ -445,7 +445,7 @@ static void columns_count_tabs(void)
     Text *t = &doc.text;
     check(text_column(t, 2, 4) == 4 && text_column(t, 4, 4) == 6);
     check(text_column(t, 3, 4) == 5 && text_column(t, 1, 4) == 1);
-    check(text_column(t, 7, 4) == 2 && text_column(t, 4, 4) == 6);
+    check(text_column(t, 7, 4) == 2);
     check(text_column(t, 4, 8) == 10);
     check(replace(0, 0, "abcd"));
     check(text_column(t, 8, 4) == 10);

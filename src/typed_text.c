@@ -184,13 +184,9 @@ static void yank_joined(int name, const char *separator)
     const Selection *s = &ed.view->selection;
     Values values = {0};
     for (long i = 0; i < s->count; i++) {
-        long from = range_from(s->ranges[i]), len = range_to(s->ranges[i]) - from;
         if (i > 0)
             buf_add_string(&values.text, separator);
-        if (buf_reserve(&values.text, len)) {
-            text_copy(current_text(), from, len, values.text.data + values.text.len);
-            values.text.len += len;
-        }
+        text_add_to(&values.text, current_text(), range_from(s->ranges[i]), range_to(s->ranges[i]));
     }
     buf_add(&values.ends, &values.text.len, sizeof(long));
     register_set(name, &values);
@@ -324,14 +320,11 @@ static void sort(const CommandLine *line)
     }
     Buf places = {0};
     for (long i = 0; i < s->count; i++) {
-        long from = range_from(s->ranges[i]), len = range_to(s->ranges[i]) - from;
+        long from = range_from(s->ranges[i]), to = range_to(s->ranges[i]);
         long place = places.len / sizeof(long);
-        if (len == 0)
+        if (from == to)
             continue; // at the end of the text; rewrite_ranges leaves it out too
-        if (buf_reserve(&sorted.text, len)) {
-            text_copy(current_text(), from, len, sorted.text.data + sorted.text.len);
-            sorted.text.len += len;
-        }
+        text_add_to(&sorted.text, current_text(), from, to);
         buf_add(&sorted.ends, &sorted.text.len, sizeof(long));
         buf_add(&places, &place, sizeof place);
     }
@@ -358,27 +351,32 @@ static long prefix_length(const char *text, long len)
     return end;
 }
 
+// How many characters all lines but the first have in common at their start.
+// `at` becomes where one of those lines starts.
+static long shared_prefix(const char *old, long len, long *at)
+{
+    long shared = -1;
+    for (long line = 1; line < len; line++) {
+        if (old[line - 1] != '\n')
+            continue;
+        long here = prefix_length(old + line, len - line);
+        if (shared < 0) {
+            *at = line;
+            shared = here;
+        }
+        long same = 0;
+        while (same < shared && same < here && old[*at + same] == old[line + same])
+            same++;
+        shared = same;
+    }
+    return shared < 0 ? 0 : shared;
+}
+
 // Join the lines, and break them again before they get wider than wrap_width.
 // The first keeps what it starts with, and the others what the rest shared.
 static bool rewrap(const char *old, long len, Buf *to)
 {
-    long first = prefix_length(old, len), rest_at = 0, rest = 0;
-    bool has_rest = false;
-    for (long at = 0; at < len; at++) {
-        bool starts_line = at > 0 && old[at - 1] == '\n';
-        if (!starts_line)
-            continue;
-        long here = prefix_length(old + at, len - at);
-        if (!has_rest) {
-            rest_at = at;
-            rest = here;
-        }
-        long same = 0;
-        while (same < rest && same < here && old[rest_at + same] == old[at + same])
-            same++;
-        rest = same;
-        has_rest = true;
-    }
+    long first = prefix_length(old, len), rest_at = 0, rest = shared_prefix(old, len, &rest_at);
     buf_add(to, old, first);
     long width = first;
     bool is_first_word = true;

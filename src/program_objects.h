@@ -45,6 +45,7 @@ bool holds_statements(Reader *reader, long open);
 
 Span python_object_round(Document *doc, long pos, int kind, bool around);
 Span python_object_after(Document *doc, long pos, int kind);
+Span python_object_before(Document *doc, long pos, int kind);
 // How deep the statements are round a run of comments. They are the same for
 // all of these, and take a while to find in a long one.
 typedef struct {
@@ -54,6 +55,5 @@ typedef struct {
 
 // Whether two comments with nothing between them are in the same block.
 bool python_comments_go_together(Document *doc, long line, long next_line, Surroundings *round);
-Span python_object_before(Document *doc, long pos, int kind);
 
 #endif

@@ -33,14 +33,10 @@ static void say_running(const char *command)
     buf_clear(&ed.status);
 }
 
-static Buf selected_text(Range r)
+static Buf text_of_range(Range r)
 {
     Buf text = {0};
-    long from = range_from(r), len = range_to(r) - from;
-    if (buf_reserve(&text, len)) {
-        text_copy(current_text(), from, len, text.data);
-        text.len = len;
-    }
+    text_add_to(&text, current_text(), range_from(r), range_to(r));
     return text;
 }
 
@@ -58,7 +54,7 @@ static void change_with_command(const char *command, ShellUse use)
     for (long i = 0; i < s->count && ok; i++) {
         long from = range_from(s->ranges[i]), to = range_to(s->ranges[i]);
         if (!runs_once) {
-            Buf input = selected_text(s->ranges[i]);
+            Buf input = text_of_range(s->ranges[i]);
             buf_free(&result.output);
             if (input.failed)
                 show_error("Out of memory");
@@ -99,7 +95,7 @@ static void keep_successful(const char *command)
     bool ok = true;
     for (long i = 0; i < s->count && ok; i++) {
         RunResult result = {0};
-        Buf input = selected_text(s->ranges[i]);
+        Buf input = text_of_range(s->ranges[i]);
         if (input.failed)
             show_error("Out of memory");
         ok = !input.failed && run(command, &input, &result, true);

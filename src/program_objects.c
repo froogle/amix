@@ -29,6 +29,9 @@ bool next_pair_out(Document *doc, long *from, Span *pair)
     if (b < 0)
         return false;
     *pair = a < b ? (Span){a, b} : (Span){b, a};
+    // With crossed brackets, the partner found may lie before where we began.
+    if (pair->to < *from)
+        return false;
     *from = pair->to + 1;
     return true;
 }
@@ -189,7 +192,7 @@ static long end_of_item(Items *items, long from, Item *item)
             pos = match_in_code(reader, pos);
             if (pos < 0)
                 return items->close;
-        } else if (part == CODE_TEXT && c == '#' && items->has_directives) {
+        } else if (part == CODE_TEXT && c == '#' && items->has_directives && is_directive_line(reader, text_line_of(t, pos))) {
             return pos;
         } else if (part == CODE_TEXT && c == ',') {
             item->comma = pos;
@@ -213,7 +216,7 @@ static long start_of_item(Items *items)
     const Text *t = &reader->doc->text;
     long pos = next_solid(reader, items->at, items->close);
     bool skipped = false;
-    while (pos >= 0 && items->has_directives && text_at(t, pos) == '#') {
+    while (pos >= 0 && items->has_directives && text_at(t, pos) == '#' && is_directive_line(reader, text_line_of(t, pos))) {
         long line = text_line_of(t, pos);
         while (is_directive_line(reader, line))
             line++;

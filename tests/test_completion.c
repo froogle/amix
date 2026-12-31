@@ -10,6 +10,7 @@
 #include "disk.h"
 #include "failing.h"
 #include "prompt.h"
+#include "render.h"
 #include "typing.h"
 
 #define FOLDER "build/files"
@@ -115,6 +116,21 @@ static void names_of_commands(void)
     gives(":set-l<left><left><tab>", "set-language");
     // The other prompts have none.
     gives("/<tab>", "");
+}
+
+// The ! of :! is its name, and doesn't mean that it is forced.
+static void help_without_force(void)
+{
+    start();
+    press(":!");
+    rest();
+    Completion completion;
+    check(completion_shown(&completion) && !completion.force);
+    Grid grid = {0};
+    grid_resize(&grid, 81, 25);
+    render(&grid);
+    grid_free(&grid);
+    stop();
 }
 
 static void names_of_files(void)
@@ -271,6 +287,7 @@ static void little_memory(void)
 void tests(void)
 {
     names_of_commands();
+    help_without_force();
     names_of_files();
     entering();
     other_names();

@@ -47,6 +47,8 @@ static void at_each_cursor(void (*plan)(long cursor, Typed *typed))
         long anchor = r.anchor + moved;
         if (r.anchor < cursor && r.anchor > typed.start)
             anchor = typed.start + moved;
+        else if (r.anchor < done)
+            anchor = done + moved; // the cursor before this one deleted what it was in
         else if (r.anchor >= cursor)
             anchor = (r.anchor > typed.end ? r.anchor : typed.end) + moved + grown;
         if (typed.end > typed.start || typed.text.len > 0)
@@ -137,7 +139,7 @@ void insert_at_line_end(void)
 static void drop_blank_line_indent(long cursor, Typed *typed)
 {
     long line = text_line_of(current_text(), cursor);
-    if (first_nonblank(current_text(), line) == text_line_end(current_text(), line))
+    if (line_is_blank(current_text(), line))
         typed->start = text_line_start(current_text(), line);
 }
 

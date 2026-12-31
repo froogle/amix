@@ -1,4 +1,4 @@
-// What `mi` and `ma` select, and where `[` and `]` go to.
+// Words and paragraphs, for `mi` and `ma`, and for `[p` and `]p`.
 #ifndef OBJECTS_H
 #define OBJECTS_H
 

@@ -79,13 +79,6 @@ static void set_invert(Set *set)
         set->bits[i] ^= 0xff;
 }
 
-static int other_case(int c)
-{
-    bool upper = (c >= 'A' && c <= 'Z') || (c >= 0xc0 && c <= 0xde && c != 0xd7);
-    bool lower = (c >= 'a' && c <= 'z') || (c >= 0xe0 && c <= 0xfe && c != 0xf7);
-    return upper ? c + 32 : lower ? c - 32 : c;
-}
-
 static bool is_word(int c)
 {
     return char_kind(c) == CHAR_WORD;

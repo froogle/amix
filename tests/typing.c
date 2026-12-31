@@ -124,3 +124,11 @@ const char *file_text(const char *path)
     fclose(file);
     return text;
 }
+
+int count_buffers(void)
+{
+    int count = 0;
+    for (const Document *doc = ed.documents; doc; doc = doc->next)
+        count++;
+    return count;
+}

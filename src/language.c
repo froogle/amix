@@ -1,6 +1,7 @@
 #include "language.h"
 
 #include <string.h>
+#include <strings.h>
 
 const Language language_text = {"text", "", 0, {0}, 4, 0, "", NULL, false};
 const Language language_c = {"c", "c", "//", {0}, 2, 2, "{([", highlight_c, false};
@@ -10,17 +11,19 @@ const Language language_cpp = {
 const Language language_python = {
     "python", "py pyi py3 pyw ptl rpy cpy ipy pyt", "#", {0}, 4, 4, "{([:", highlight_python, true};
 
-static bool ends_with(const char *path, const char *ending, size_t len)
+typedef int Compare(const char *a, const char *b, size_t len);
+
+static bool ends_with(const char *path, const char *ending, size_t len, Compare *compare)
 {
     size_t path_len = strlen(path);
-    return path_len > len && path[path_len - len - 1] == '.' && memcmp(path + path_len - len, ending, len) == 0;
+    return path_len > len && path[path_len - len - 1] == '.' && compare(path + path_len - len, ending, len) == 0;
 }
 
-static bool has_ending(const char *path, const char *endings)
+static bool has_ending(const char *path, const char *endings, Compare *compare)
 {
     while (*endings) {
         size_t len = strcspn(endings, " ");
-        if (ends_with(path, endings, len))
+        if (ends_with(path, endings, len, compare))
             return true;
         endings += len;
         endings += strspn(endings, " ");
@@ -33,9 +36,12 @@ static const Language *const all[] = {&language_c, &language_cpp, &language_pyth
 
 const Language *language_for(const char *path)
 {
-    for (int i = 0; i < COUNT; i++)
-        if (has_ending(path, all[i]->endings))
-            return all[i];
+    // AmigaDOS doesn't tell big from small letters, but a.C is C++ and a.c is C.
+    Compare *const compares[] = {strncmp, strncasecmp};
+    for (int k = 0; k < 2; k++)
+        for (int i = 0; i < COUNT; i++)
+            if (has_ending(path, all[i]->endings, compares[k]))
+                return all[i];
     return &language_text;
 }
 

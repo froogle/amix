@@ -30,7 +30,8 @@ typedef struct {
 void edit_add(EditList *list, long start, long end, const char *new_text, long new_len);
 void edit_free(EditList *list);
 
-// ---- History: a tree of revisions, so nothing undone is lost.
+// ---- History: a tree of revisions, so that what was undone can be got back
+// while there is room for it.
 
 typedef struct {
     long id;

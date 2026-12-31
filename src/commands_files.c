@@ -12,12 +12,6 @@ typedef struct {
     long line, column; // from 1; 0 when the name didn't say
 } Place;
 
-static bool is_file(const char *path)
-{
-    FileInfo info;
-    return platform_file_info(path, &info) && info.exists && !info.is_folder;
-}
-
 // Takes the :12 off the end. 0 when there is none.
 static long take_number(char *name)
 {
@@ -151,10 +145,9 @@ static Buf names_selected(void)
             from++;
         while (to > from && isspace(text_at(t, to - 1)))
             to--;
-        if (from == to || !buf_reserve(&names, to - from + 1))
+        if (from == to)
             continue;
-        text_copy(t, from, to - from, names.data + names.len);
-        names.len += to - from;
+        text_add_to(&names, t, from, to);
         buf_add_char(&names, '\0');
     }
     return names;

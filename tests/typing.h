@@ -18,6 +18,7 @@ void open_marked(const char *marked);
 void press(const char *keys);
 const char *marked_text(void);
 void close_editor(void);
+int count_buffers(void);
 void check_typing(const char *before, const char *keys, const char *after, const char *file, int line);
 void check_typing_in(const Language *language, const char *before, const char *keys, const char *after, const char *file, int line);
 
