@@ -130,3 +130,7 @@ This runs the tests of the core on this machine and again on emulated Amigas, an
 | `themes/` | the themes that are built in |
 | `package/` | what goes in the archive besides the program |
 | `tests/` | the tests; `tests/amiga/` drives the emulator |
+
+## Licence
+
+Copyright 2026 Pete Wright. amix is under the [Apache License 2.0](LICENSE).
