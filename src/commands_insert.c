@@ -214,6 +214,8 @@ static const char *comment_to_continue(long line)
 
 static int closer_of(int c)
 {
+    if (!ed.settings.auto_pairs)
+        return 0;
     static const char pairs[] = "()[]{}\"\"''``";
     for (const char *p = pairs; *p; p += 2)
         if (*p == c)
@@ -274,7 +276,7 @@ void open_lines(bool below, bool continue_comments)
         bool at_top = !below && line == 0;
         long above = below ? line : line - 1;
         long place = at_top ? 0 : text_line_end(t, above);
-        const char *comment = continue_comments ? comment_to_continue(line) : NULL;
+        const char *comment = continue_comments && ed.settings.continue_comments ? comment_to_continue(line) : NULL;
         Buf indent = {0}, added = {0};
         add_same_indent(&indent, line, text_len(t));
         if (comment) {
@@ -336,7 +338,7 @@ static void type_char(long cursor, Typed *typed)
     int before = text_at(current_text(), cursor - 1), next = text_at(current_text(), cursor);
     int closer = closer_of(typed_char);
     typed->caret = 1;
-    if (is_closer(typed_char) && next == typed_char) {
+    if (ed.settings.auto_pairs && is_closer(typed_char) && next == typed_char) {
         // Step over the one that is there already.
         typed->start = typed->end = cursor + 1;
         typed->caret = 0;

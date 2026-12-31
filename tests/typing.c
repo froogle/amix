@@ -106,3 +106,21 @@ void check_typing_in(const Language *language, const char *before, const char *k
     check_same(marked_text(), after, file, line);
     close_editor();
 }
+
+void put_text(const char *path, const char *text)
+{
+    FILE *file = fopen(path, "wb");
+    fwrite(text, 1, strlen(text), file);
+    fclose(file);
+}
+
+const char *file_text(const char *path)
+{
+    static char text[2000];
+    FILE *file = fopen(path, "rb");
+    if (!file)
+        return "(none)";
+    text[fread(text, 1, sizeof text - 1, file)] = '\0';
+    fclose(file);
+    return text;
+}

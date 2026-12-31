@@ -48,6 +48,48 @@ void remove_document(Document *doc)
     mem_free(doc);
 }
 
+static bool leave_document(Split *split, const Document *doc)
+{
+    Document *other = split->last_doc != doc ? split->last_doc : NULL;
+    if (!other && split->parent) {
+        close_split(split);
+        return true;
+    }
+    if (!other)
+        other = ed.documents != doc ? ed.documents : doc->next;
+    Document *empty = other ? NULL : add_document("", 0);
+    if (!other && !empty)
+        return false;
+    focus_split(split);
+    if (show_document(other ? other : empty))
+        return true;
+    if (empty)
+        remove_document(empty);
+    return false;
+}
+
+bool close_document(Document *doc)
+{
+    const Split *focus = ed.view->split;
+    for (Split *split = first_split(), *next; split; split = next) {
+        next = next_split(split);
+        if (split->view->doc == doc && !leave_document(split, doc)) {
+            show_error("Out of memory");
+            return false;
+        }
+    }
+    for (Split *split = first_split(); split; split = next_split(split))
+        if (split == focus)
+            focus_split(split);
+    // An unused one has gone already when its place was taken.
+    for (Document *open = ed.documents; open; open = open->next)
+        if (open == doc) {
+            remove_document(doc);
+            break;
+        }
+    return true;
+}
+
 bool is_shown(const Document *doc)
 {
     for (const View *view = doc->views; view; view = view->next_on_doc)

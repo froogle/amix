@@ -148,8 +148,7 @@ void change_selection(void)
 
 // ---- Replacing text in place
 
-// Give each range new text made from its old text, and select the result.
-static void rewrite_ranges(bool (*rewrite)(const char *old, long len, Buf *to))
+void rewrite_ranges(bool (*rewrite)(const char *old, long len, Buf *to))
 {
     const Selection *s = ranges_now();
     EditList edits = {0};
@@ -206,7 +205,7 @@ void replace_with_char(void)
     ed.on_key = replace_with_typed;
 }
 
-static int lower(int c)
+int lower_case(int c)
 {
     bool capital = (c >= 'A' && c <= 'Z') || (c >= 0xc0 && c <= 0xde && c != 0xd7);
     return capital ? c + 32 : c;
@@ -220,7 +219,7 @@ static int upper(int c)
 
 static int switched(int c)
 {
-    return lower(c) != c ? lower(c) : upper(c);
+    return lower_case(c) != c ? lower_case(c) : upper(c);
 }
 
 static int (*change_case)(int c);
@@ -263,7 +262,7 @@ void switch_case(void)
 
 void make_lowercase(void)
 {
-    change_every_case(lower);
+    change_every_case(lower_case);
 }
 
 void make_uppercase(void)

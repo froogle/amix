@@ -9,6 +9,7 @@
 #include "files.h"
 #include "prompt.h"
 #include "registers.h"
+#include "settings.h"
 #include "splits.h"
 #include "theme.h"
 
@@ -19,9 +20,11 @@ Editor ed;
 bool editor_init(int width, int height)
 {
     memset(&ed, 0, sizeof ed);
-    ed.settings = (Settings){.soft_wrap = false, .scrolloff = 5};
+    settings_use_defaults();
     ed.search_register = SEARCH_REGISTER;
     theme_use_default();
+    buf_add_string(&ed.theme_name, "default");
+    ed.theme_is_new = true;
     platform_current_folder(&ed.folder);
     Document *scratch = add_document("", 0);
     return scratch && splits_init(scratch, width, height - 1);
@@ -41,6 +44,7 @@ void editor_free(void)
     while (ed.documents)
         remove_document(ed.documents);
     buf_free(&ed.folder);
+    buf_free(&ed.theme_name);
     buf_free(&ed.status);
     buf_free(&ed.pending);
     buf_free(&ed.insert_keys);

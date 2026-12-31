@@ -257,6 +257,13 @@ static void goto_counted_line(bool extend)
     put_every_cursor(text_line_start(current_text(), line < last ? line : last), extend);
 }
 
+void go_to_line_number(long number)
+{
+    ed.count = number > 0 ? number : 1;
+    goto_counted_line(is_extending());
+    ed.count = 0;
+}
+
 // As Helix, G doesn't extend.
 void goto_line(void)
 {

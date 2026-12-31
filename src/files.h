@@ -9,6 +9,11 @@
 // when it can't be read.
 Document *open_document(const char *path);
 
+// The one that has this file, by its full name. NULL when it isn't open.
+Document *already_open(const char *full_name);
+// Its indents are those of its text, or else the usual ones.
+void use_language(Document *doc, const Language *language);
+
 // All of a short file, such as one with settings. False, with the reason in
 // `problem`, when it can't be read.
 bool read_small_file(const char *path, Buf *text, Buf *problem);
@@ -17,5 +22,9 @@ bool read_small_file(const char *path, Buf *text, Buf *problem);
 // either way. Without `force` it won't replace a file that amix didn't write
 // or read last. A save that fails leaves the old file as it was.
 bool save_document(Document *doc, const char *path, bool force);
+
+// Give the file and the buffer another name. Shows a message when it can't,
+// such as when that name is taken.
+bool rename_document(Document *doc, const char *path);
 
 #endif

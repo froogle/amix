@@ -160,14 +160,14 @@ static void the_wheel(void)
 {
     open_marked(numbers);
     ed.settings.scrolloff = 0;
-    editor_wheel(0, 0, 3);
+    editor_wheel(0, 0, 1);
     check_text(marked_text(), "1\n2\n3\n#[4|]#\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22");
-    editor_wheel(0, 0, -30);
+    editor_wheel(0, 0, -10);
     check(ed.view->top == 0);
     editor_resize(81, 12);
     press("<C-w>v");
     View *right = ed.view;
-    editor_wheel(0, 0, 3); // the split under the pointer
+    editor_wheel(0, 0, 1); // the split under the pointer
     check(ed.view == right && right->top == 0 && first_split()->view->top > 0);
     close_editor();
 }

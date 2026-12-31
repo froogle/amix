@@ -90,13 +90,13 @@ bool editor_drag(int x, int y)
     return true;
 }
 
-void editor_wheel(int x, int y, int rows)
+void editor_wheel(int x, int y, int steps)
 {
     Split *split = split_at(x, y);
     if (!split)
         return;
     View *focused = ed.view;
     ed.view = split->view;
-    scroll_rows(rows);
+    scroll_rows((long)steps * ed.settings.scroll_lines);
     ed.view = focused;
 }

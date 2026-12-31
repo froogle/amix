@@ -65,9 +65,15 @@ static void guess_indent(Document *doc)
     doc->indent_width = best == 0 ? doc->tab_width : best;
 }
 
+void use_language(Document *doc, const Language *language)
+{
+    document_set_language(doc, language);
+    guess_indent(doc);
+}
+
 // ---- Opening
 
-static Document *already_open(const char *full_name)
+Document *already_open(const char *full_name)
 {
     for (Document *doc = ed.documents; doc; doc = doc->next)
         if (doc->path.len > 0 && platform_same_file(doc->path.data, full_name))
@@ -289,8 +295,7 @@ static void saved_as(Document *doc, Buf *full_name)
         buf_free(&doc->path);
         doc->path = *full_name;
         *full_name = (Buf){0};
-        document_set_language(doc, language_for(doc->path.data));
-        guess_indent(doc);
+        use_language(doc, language_for(doc->path.data));
     }
     platform_file_info(doc->path.data, &doc->on_disk);
     document_mark_saved(doc);
@@ -335,4 +340,37 @@ bool save_document(Document *doc, const char *path, bool force)
         saved = save_by_full_name(doc, &full_name, force);
     buf_free(&full_name);
     return saved;
+}
+
+// ---- Renaming
+
+static bool rename_to(Document *doc, Buf *full_name)
+{
+    FileInfo there;
+    if (!platform_file_info(full_name->data, &there)) {
+        show_error("Not moved: %s", platform_problem());
+        return false;
+    }
+    if (there.exists) {
+        show_error("Not moved: %s already exists", full_name->data);
+        return false;
+    }
+    if (doc->on_disk.exists && !platform_rename(doc->path.data, full_name->data)) {
+        show_error("Not moved: %s", platform_problem());
+        return false;
+    }
+    buf_free(&doc->path);
+    doc->path = *full_name;
+    *full_name = (Buf){0};
+    use_language(doc, language_for(doc->path.data));
+    platform_file_info(doc->path.data, &doc->on_disk);
+    return true;
+}
+
+bool rename_document(Document *doc, const char *path)
+{
+    Buf full_name = {0};
+    bool renamed = full_name_of(path, &full_name) && rename_to(doc, &full_name);
+    buf_free(&full_name);
+    return renamed;
 }

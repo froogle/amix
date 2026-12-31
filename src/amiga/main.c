@@ -10,12 +10,12 @@
 #include <workbench/startup.h>
 
 #include "../app.h"
+#include "../platform.h"
 #include "keyboard.h"
 #include "window.h"
 
 #define VERSION "1.0"
 #define DATE "31.12.2026"
-#define WHEEL_ROWS 3
 #define WHEEL_UP 0x7a
 #define WHEEL_DOWN 0x7b
 #define ALT_KEYS (IEQUALIFIER_LALT | IEQUALIFIER_RALT)
@@ -54,7 +54,7 @@ static bool key_pressed(const struct IntuiMessage *message)
     if (message->Code == WHEEL_UP || message->Code == WHEEL_DOWN) {
         int x, y;
         window_cell_at(message->MouseX, message->MouseY, &x, &y);
-        editor_wheel(x, y, message->Code == WHEEL_UP ? -WHEEL_ROWS : WHEEL_ROWS);
+        editor_wheel(x, y, message->Code == WHEEL_UP ? -1 : 1);
         return true;
     }
     int keys[MAX_KEYS_AT_ONCE];
@@ -94,6 +94,10 @@ static void run_editor(void)
     ULONG wanted = 1UL << port->mp_SigBit | SIGBREAKF_CTRL_C;
     bool changed = true;
     while (!editor_is_closing()) {
+        if (editor_theme_is_new()) {
+            window_use_theme();
+            window_resized();
+        }
         if (changed)
             window_draw();
         ULONG signals = editor_has_work() ? SetSignal(0, wanted) & wanted : Wait(wanted);
@@ -141,14 +145,13 @@ static int edit(char **names, int count)
     process->pr_WindowPtr = window_get();
     if (started) {
         editor_open_files(names, count);
-        window_use_theme();
-        window_resized();
         run_editor();
         result = RETURN_OK;
     } else {
         complain("not enough memory");
     }
     editor_free();
+    platform_restore_folder();
     process->pr_WindowPtr = old_window;
     window_close();
     return result;

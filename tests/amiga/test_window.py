@@ -68,6 +68,29 @@ def edit_and_quit(out):
     assert out.states[0] == out.states[1] and "closed" in out.states[0], out.states
 
 
+@case("""start SYS:amix SYS:a.c
+keys iX<esc>:w b.c<ret>
+show
+keys :theme codecraft<ret>
+colors
+picture prompt
+keys :w ../
+show
+keys <esc>:cd RAM:<ret>:q<ret>
+gone
+state
+start SYS:amix SYS:b.c
+keys :cd RAM:<ret>:cd SYS:<ret>:q<ret>
+gone
+state""")
+def saving_and_quitting(out):
+    saved, _, typing = out.screens
+    assert saved[-1] == f"'b.c' written, 6L {len(SAMPLE) + 1}B", saved
+    assert typing[-1] == ":w ../", typing
+    assert (out.drive / "b.c").read_text() == "X" + SAMPLE
+    assert out.states[0] == out.states[1] and "closed" in out.states[0], out.states
+
+
 @case("""altkey 8 [
 start SYS:amix SYS:a.c
 keys w<A-;>d
@@ -353,6 +376,7 @@ def run_case(job):
         return f"{machine} {check.__name__}: did not finish"
     out = Output(emulator.output(drive, "out.txt"))
     out.machine = machine
+    out.drive = drive
     try:
         check(out)
     except (AssertionError, ValueError, IndexError) as problem:

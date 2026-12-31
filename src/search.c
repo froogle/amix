@@ -61,7 +61,7 @@ static bool part_is_done(Search *s)
         return true;
     if (s->kind == FIND_PREVIOUS && go_up_a_line(s))
         return false;
-    if (s->wrapped)
+    if (s->wrapped || !s->may_wrap)
         return true;
     s->wrapped = true;
     if (s->kind == FIND_NEXT)

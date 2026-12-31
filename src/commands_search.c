@@ -33,15 +33,21 @@ static bool has_capitals(const char *pattern, long len)
     return false;
 }
 
+static void begin(SearchKind kind, bool extend, const Selection *from)
+{
+    search_begin(&search, kind, extend, regex, current_text(), from);
+    search.may_wrap = ed.settings.wrap_around;
+    is_searching = true;
+}
+
 // False when the pattern is wrong; `problem` says why.
 static bool start_searching(SearchKind kind, bool extend, const char *pattern, long len, const Selection *from, const char **problem)
 {
     stop_searching();
-    regex = regex_new(pattern, len, !has_capitals(pattern, len), problem);
+    regex = regex_new(pattern, len, ed.settings.smart_case && !has_capitals(pattern, len), problem);
     if (!regex)
         return false;
-    search_begin(&search, kind, extend, regex, current_text(), from);
-    is_searching = true;
+    begin(kind, extend, from);
     return true;
 }
 
@@ -150,20 +156,12 @@ static void use_pattern(const char *pattern, long len)
 
 static void pattern_closed(bool entered)
 {
-    const Values *old = entered ? values_in_register(prompt.history) : NULL;
-    long len = 0;
-    const char *last = old && values_count(old) > 0 ? values_get(old, 0, &len) : "";
-    const Buf *line = &prompt.line;
-    bool is_new = line->len > 0 && !(len == line->len && memcmp(last, line->data, len) == 0);
-    if (!entered) {
+    Buf pattern = {0};
+    if (!entered)
         put_back();
-    } else if (is_new) {
-        if (!register_push(prompt.history, line->data, line->len))
-            show_error("%s", register_problem());
-        use_pattern(line->data, line->len);
-    } else if (len > 0) {
-        use_pattern(last, len);
-    }
+    else if (prompt_take_entered(&pattern))
+        use_pattern(pattern.data, pattern.len);
+    buf_free(&pattern);
     stop_searching();
     selection_free(&asked.before);
 }
@@ -249,8 +247,7 @@ static void search_again(SearchKind kind)
             since_seen = 0;
             next_to_keep *= 2;
         }
-        search_begin(&search, kind, is_extending(), regex, current_text(), &ed.view->selection);
-        is_searching = true;
+        begin(kind, is_extending(), &ed.view->selection);
     }
     stop_searching();
     scroll_to_found(ed.view);

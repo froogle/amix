@@ -28,11 +28,21 @@ static bool has_ending(const char *path, const char *endings)
     return false;
 }
 
+static const Language *const all[] = {&language_c, &language_cpp, &language_python, &language_text};
+#define COUNT ((int)(sizeof all / sizeof *all))
+
 const Language *language_for(const char *path)
 {
-    static const Language *const all[] = {&language_c, &language_cpp, &language_python};
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < COUNT; i++)
         if (has_ending(path, all[i]->endings))
             return all[i];
     return &language_text;
+}
+
+const Language *language_named(const char *name)
+{
+    for (int i = 0; i < COUNT; i++)
+        if (strcmp(name, all[i]->name) == 0)
+            return all[i];
+    return NULL;
 }

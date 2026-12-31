@@ -21,4 +21,8 @@ void close_editor(void);
 void check_typing(const char *before, const char *keys, const char *after, const char *file, int line);
 void check_typing_in(const Language *language, const char *before, const char *keys, const char *after, const char *file, int line);
 
+// A file with this text, and the text of one ("(none)" when it isn't there).
+void put_text(const char *path, const char *text);
+const char *file_text(const char *path);
+
 #endif

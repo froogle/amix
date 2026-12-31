@@ -30,6 +30,7 @@ void goto_line_end(void);
 void goto_first_nonblank(void);
 void goto_column(void);
 void goto_line(void);
+void go_to_line_number(long number);
 void goto_file_start(void);
 void goto_last_line(void);
 void goto_last_change(void);
@@ -90,6 +91,10 @@ void replace_with_char(void);
 void replace_with_yanked(void);
 void paste_after(void);
 void paste_before(void);
+// Give each range new text made from its old text, and select the result. An
+// empty range stays as it is.
+void rewrite_ranges(bool (*rewrite)(const char *old, long len, Buf *to));
+int lower_case(int c);
 void switch_case(void);
 void make_lowercase(void);
 void make_uppercase(void);
@@ -120,6 +125,17 @@ void leave_insert_mode(void);
 void repeat_last_insert(void);
 void record_macro(void);
 void replay_macro(void);
+
+// ---- typed.c
+void type_command(void);
+
+// ---- commands_files.c
+// Show this file, at the line and column in name:12:3 when it has them. False,
+// after a message, when it can't be opened.
+bool open_place(const char *name);
+void goto_file(void);
+void goto_file_below(void);
+void goto_file_beside(void);
 
 // ---- commands_search.c
 void search_forward(void);

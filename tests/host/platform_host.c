@@ -91,9 +91,25 @@ bool platform_current_folder(Buf *name)
     return finish_name(name);
 }
 
+static char first_folder[PATH_MAX];
+
+bool platform_change_folder(const char *path)
+{
+    if (!first_folder[0] && !getcwd(first_folder, sizeof first_folder))
+        return worked(false);
+    return worked(chdir(path) == 0);
+}
+
+void platform_restore_folder(void)
+{
+    if (first_folder[0] && chdir(first_folder) == 0)
+        first_folder[0] = '\0';
+}
+
 bool platform_name_beside(const char *path, const char *name, Buf *result)
 {
-    buf_add(result, path, last_part(path) - path);
+    if (name[0] != '/')
+        buf_add(result, path, last_part(path) - path);
     buf_add_string(result, name);
     return finish_name(result);
 }

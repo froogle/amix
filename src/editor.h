@@ -10,12 +10,20 @@
 
 typedef enum { MODE_NORMAL, MODE_SELECT, MODE_INSERT } Mode;
 
+// In the order of their names in settings.c.
 typedef enum { LINE_NUMBERS_ABSOLUTE, LINE_NUMBERS_RELATIVE, LINE_NUMBERS_NONE } LineNumbers;
 
 typedef struct {
     LineNumbers line_numbers;
     bool soft_wrap;
     int scrolloff;
+    int scroll_lines;           // for one step of the mouse's wheel
+    int text_width;             // for :reflow
+    bool auto_pairs;
+    bool continue_comments;
+    bool insert_final_newline;  // when a changed file is saved
+    bool smart_case;
+    bool wrap_around;           // searches go on at the other end
 } Settings;
 
 typedef struct {
@@ -40,6 +48,8 @@ typedef struct {
     Buf folder;                 // names inside it are shown without it
     Document *documents;        // the open ones, oldest first
     View *view;                 // the one that has the keyboard
+    Buf theme_name;
+    bool theme_is_new;          // the window hasn't got its colours yet
     bool quit;                  // time to end the program
     long count;                 // typed before a command; 0 when none was
     const Keymap *menu;         // waiting for the next key of `g`, `m`...

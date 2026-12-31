@@ -14,6 +14,8 @@ bool editor_init(int width, int height);
 void editor_free(void);
 // Use what the user has in config.toml. A mistake there is shown as a message.
 void settings_load(void);
+// Says once that the theme is another than before.
+bool editor_theme_is_new(void);
 void editor_resize(int width, int height);
 // Show the first of these files and have the others ready.
 void editor_open_files(char **names, int count);
@@ -41,7 +43,7 @@ bool editor_tick(void);
 // says false when it changed nothing.
 void editor_press(int x, int y, bool add);
 bool editor_drag(int x, int y);
-void editor_wheel(int x, int y, int rows);
+void editor_wheel(int x, int y, int steps); // down, or up when below 0
 
 // End the program, or say what isn't saved.
 void editor_close(void);

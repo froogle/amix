@@ -27,6 +27,9 @@ bool platform_full_name(const char *path, Buf *name);
 bool platform_same_file(const char *a, const char *b);
 // The folder that short names start from.
 bool platform_current_folder(Buf *name);
+bool platform_change_folder(const char *path);
+// Back to the one it was at the start, which must be done before the end.
+void platform_restore_folder(void);
 // Another name in the same folder as path.
 bool platform_name_beside(const char *path, const char *name, Buf *result);
 

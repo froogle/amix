@@ -21,6 +21,9 @@ extern Prompt prompt;
 
 void prompt_open(const char *label, int history, void (*changed)(void), void (*closed)(bool entered));
 void prompt_key(int key);
+// For when Enter closed it: what was typed, or else the last thing that was
+// before. It becomes the newest in the history. False when there is nothing.
+bool prompt_take_entered(Buf *line);
 // As Esc does. Nothing happens when it isn't open.
 void prompt_cancel(void);
 // True when Alt with this letter is one of its keys.

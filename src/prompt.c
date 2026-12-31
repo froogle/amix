@@ -30,6 +30,24 @@ void prompt_cancel(void)
         close_prompt(false);
 }
 
+bool prompt_take_entered(Buf *line)
+{
+    const Buf *typed = &prompt.line;
+    const Values *history = values_in_register(prompt.history);
+    long last_len = 0;
+    const char *last = values_count(history) > 0 ? values_get(history, 0, &last_len) : "";
+    bool is_last = typed->len == last_len && memcmp(last, typed->data ? typed->data : "", last_len) == 0;
+    if (typed->len > 0)
+        buf_add(line, typed->data, typed->len);
+    else
+        buf_add(line, last, last_len);
+    if (typed->len > 0 && !is_last && !register_push(prompt.history, typed->data, typed->len))
+        show_error("%s", register_problem());
+    if (line->failed)
+        show_error("Out of memory");
+    return line->len > 0 && !line->failed;
+}
+
 // ---- Changing the line
 
 static void insert(const char *text, long len)

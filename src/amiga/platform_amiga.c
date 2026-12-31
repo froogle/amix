@@ -149,10 +149,50 @@ bool platform_current_folder(Buf *name)
     return finish_name(name);
 }
 
+static BPTR first_folder;
+static bool has_changed_folder;
+
+bool platform_change_folder(const char *path)
+{
+    struct FileInfoBlock *info;
+    BPTR lock = Lock(path, SHARED_LOCK);
+    if (!lock)
+        return worked(false);
+    bool ok = examine(lock, &info);
+    if (ok) {
+        ok = info->fib_DirEntryType > 0 || failed_with(ERROR_OBJECT_WRONG_TYPE);
+        FreeDosObject(DOS_FIB, info);
+    }
+    if (!ok) {
+        UnLock(lock);
+        return false;
+    }
+    BPTR old = CurrentDir(lock);
+    if (has_changed_folder)
+        UnLock(old);
+    else
+        first_folder = old;
+    has_changed_folder = true;
+    return true;
+}
+
+void platform_restore_folder(void)
+{
+    if (has_changed_folder)
+        UnLock(CurrentDir(first_folder));
+    has_changed_folder = false;
+}
+
 bool platform_name_beside(const char *path, const char *name, Buf *result)
 {
     char full[MAX_NAME];
-    if (!folder_of(path, full) || !worked(AddPart(full, name, MAX_NAME)))
+    if (!folder_of(path, full))
+        return false;
+    // Programs that come from other systems have #include "../a.h".
+    for (; strncmp(name, "../", 3) == 0; name += 3)
+        if (!worked(AddPart(full, "/", MAX_NAME)))
+            return false;
+    if (!worked(AddPart(full, name, MAX_NAME)))
         return false;
     buf_add_string(result, full);
     return finish_name(result);

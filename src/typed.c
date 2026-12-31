@@ -1,0 +1,87 @@
+// The colon: finding the command that was typed, and running it.
+#include "typed.h"
+
+#include <ctype.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "commands.h"
+#include "prompt.h"
+
+static bool is_called(const TypedCommand *command, const char *name, long len)
+{
+    if ((long)strlen(command->name) == len && memcmp(command->name, name, len) == 0)
+        return true;
+    for (const char *alias = command->aliases; alias && *alias; alias += strspn(alias, " ")) {
+        long alias_len = strcspn(alias, " ");
+        if (alias_len == len && memcmp(alias, name, len) == 0)
+            return true;
+        alias += alias_len;
+    }
+    return false;
+}
+
+static const TypedCommand *find_command(const char *name, long len)
+{
+    static const TypedCommand *const lists[] = {file_commands, text_commands};
+    bool force = len > 0 && name[len - 1] == '!';
+    for (unsigned i = 0; i < sizeof lists / sizeof *lists; i++)
+        for (const TypedCommand *command = lists[i]; command->name; command++)
+            if ((!force || command->force_help) && is_called(command, name, force ? len - 1 : len))
+                return command;
+    return NULL;
+}
+
+static bool has_right_count(const TypedCommand *command, int count)
+{
+    bool is_fine = count >= command->least && (command->most < 0 || count <= command->most);
+    bool is_exact = command->least == command->most;
+    int wanted = count < command->least ? command->least : command->most;
+    if (!is_fine)
+        show_error("'%s': expected %s %d argument%s, got %d", command->name, is_exact ? "exactly" : wanted == command->least ? "at least" : "at most",
+            wanted, wanted == 1 ? "" : "s", count);
+    return is_fine;
+}
+
+static bool is_line_number(const char *text, long len)
+{
+    for (long i = 0; i < len; i++)
+        if (!isdigit((unsigned char)text[i]))
+            return false;
+    return len > 0;
+}
+
+static void run_line(const char *text, long len)
+{
+    long name_len = command_name_length(text, len);
+    if (is_line_number(text, len)) {
+        go_to_line_number(atol(text));
+        return;
+    }
+    const TypedCommand *command = find_command(text, name_len);
+    CommandLine line;
+    if (!command)
+        show_error("no such command: '%.*s'", (int)name_len, text);
+    else if (command_line_read(&line, text, len, command->is_raw)) {
+        if (has_right_count(command, line.count))
+            command->run(&line);
+        command_line_free(&line);
+    }
+}
+
+static void line_changed(void)
+{
+}
+
+static void line_closed(bool entered)
+{
+    Buf line = {0};
+    if (entered && prompt_take_entered(&line))
+        run_line(line.data, line.len);
+    buf_free(&line);
+}
+
+void type_command(void)
+{
+    prompt_open(":", COMMAND_REGISTER, line_changed, line_closed);
+}

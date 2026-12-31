@@ -22,6 +22,7 @@ typedef struct {
     const Text *text;
     const Selection *from; // the selections as they were
     Selection result;      // with none in it, nothing was found
+    bool may_wrap;         // set it after search_begin
     bool wrapped;          // the search went on at the other end of the text
     // How far it is.
     RegexSearch at;

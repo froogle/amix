@@ -8,6 +8,7 @@ static const Binding goto_bindings[] = {
     {'g', goto_file_start, "Goto line number <n> else file start", 0},
     {'|', goto_column, "Goto column", 0},
     {'e', goto_last_line, "Goto last line", 0},
+    {'f', goto_file, "Goto files in selections", 0},
     {'h', goto_line_start, "Goto line start", 0},
     {'l', goto_line_end, "Goto line end", 0},
     {'s', goto_first_nonblank, "Goto first non-blank in line", 0},
@@ -122,6 +123,8 @@ static const Binding window_bindings[] = {
     {'J', swap_below, "Swap with below split", 0},
     {'K', swap_above, "Swap with above split", 0},
     {'L', swap_right, "Swap with right split", 0},
+    {'f', goto_file_below, "Goto files in selections (hsplit)", 0},
+    {'F', goto_file_beside, "Goto files in selections (vsplit)", 0},
     {'n', 0, "New split scratch buffer", &new_split_menu},
 };
 static const Keymap window_menu = KEYMAP("Window", window_bindings);
@@ -156,6 +159,7 @@ static const Binding normal_bindings[] = {
     {'t', till_next_char, "Move till next occurrence of char", 0},
     {'T', till_prev_char, "Move till previous occurrence of char", 0},
     {ALT('.'), repeat_last_motion, "Repeat last motion", 0},
+    {':', type_command, "Enter command mode", 0},
     {'/', search_forward, "Search for regex pattern", 0},
     {'?', search_backward, "Reverse search for regex pattern", 0},
     {'n', search_next, "Select next search match", 0},
