@@ -1,0 +1,283 @@
+// What the screen shows.
+#include <string.h>
+
+#include "buffers.h"
+#include "render.h"
+#include "splits.h"
+#include "theme.h"
+#include "typing.h"
+
+static Grid grid;
+
+// The screen as text, without the blanks that end each row.
+static const char *screen(void)
+{
+    static Buf text;
+    buf_clear(&text);
+    render(&grid);
+    for (int y = 0; y < grid.height; y++) {
+        const Cell *row = grid.cells + y * grid.width;
+        int width = grid.width;
+        while (width > 0 && row[width - 1].c == ' ')
+            width--;
+        for (int x = 0; x < width; x++)
+            buf_add_char(&text, row[x].c);
+        buf_add_char(&text, '\n');
+    }
+    return buf_string(&text);
+}
+
+static void start(const char *text, int width, int height)
+{
+    editor_init(width, height);
+    grid_resize(&grid, width, height);
+    if (*text)
+        show_document(add_document(text, strlen(text)));
+}
+
+static void stop(void)
+{
+    grid_free(&grid);
+    editor_free();
+}
+
+static void check_row(int y, const char *want, int line)
+{
+    static char got[200];
+    const char *from = screen();
+    for (; y > 0; y--)
+        from = strchr(from, '\n') + 1;
+    int len = strcspn(from, "\n");
+    memcpy(got, from, len);
+    got[len] = '\0';
+    check_same(got, want, __FILE__, line);
+}
+#define check_screen_row(y, want) check_row((y), (want), __LINE__)
+
+// Which style each cell of a row has: P primary selection, S another one,
+// C the primary cursor, c another cursor, and . for plain text.
+static void check_marks(int y, const char *want, int line)
+{
+    static char got[200];
+    render(&grid);
+    for (int x = 0; x < (int)strlen(want); x++) {
+        Cell cell = grid.cells[y * grid.width + x];
+        Style text = theme.styles[UI_TEXT];
+        got[x] = cell.bg == theme.styles[UI_SELECTION_PRIMARY].bg ? 'P'
+            : cell.bg == theme.styles[UI_SELECTION].bg            ? 'S'
+            : cell.bg == theme.styles[UI_CURSOR_PRIMARY].bg       ? 'C'
+            : cell.bg == theme.styles[UI_CURSOR].bg               ? 'c'
+            : cell.bg == text.bg                                  ? '.'
+                                                                  : '?';
+        got[x + 1] = '\0';
+    }
+    check_same(got, want, __FILE__, line);
+}
+#define check_row_marks(y, want) check_marks((y), (want), __LINE__)
+
+// Colours that can all be told apart.
+static void use_test_colours(void)
+{
+    ed.settings.line_numbers = LINE_NUMBERS_NONE;
+    theme.styles[UI_SELECTION_PRIMARY] = (Style){0, 40, 0};
+    theme.styles[UI_SELECTION] = (Style){0, 41, 0};
+    for (int mode = 0; mode < 3; mode++) {
+        theme.styles[UI_CURSOR_PRIMARY + mode] = (Style){0, 42, 0};
+        theme.styles[UI_CURSOR + mode] = (Style){0, 43, 0};
+    }
+}
+
+static void a_whole_screen(void)
+{
+    start("int a;\n\tb\n", 40, 7);
+    check_text(screen(),
+               "   1 int a;\n"
+               "   2     b\n"
+               "   ~\n"
+               "\n"
+               "\n"
+               " NOR  [scratch]              1 sel  1:1\n"
+               "\n");
+    press("jlix");
+    check_screen_row(1, "   2     xb");
+    check_screen_row(5, " INS  [scratch] [+]          1 sel  2:3");
+    stop();
+}
+
+static void an_empty_file(void)
+{
+    start("", 40, 5);
+    check_screen_row(0, "   1");
+    check_screen_row(1, "");
+    stop();
+}
+
+static void relative_numbers(void)
+{
+    start("a\nb\nc\nd\n", 40, 8);
+    ed.settings.line_numbers = LINE_NUMBERS_RELATIVE;
+    press("jj");
+    check_screen_row(0, "   2 a");
+    check_screen_row(1, "   1 b");
+    check_screen_row(2, "   3 c");
+    check_screen_row(3, "   1 d");
+    press("i");
+    check_screen_row(0, "   1 a");
+    stop();
+}
+
+static void wide_numbers(void)
+{
+    start("a", 40, 5);
+    press("yo<esc>999.");
+    check_screen_row(1, " 1000");
+    check_screen_row(2, "    ~");
+    stop();
+}
+
+static void soft_wrapping(void)
+{
+    start("  some words that go on and on\nnext", 22, 8);
+    ed.settings.soft_wrap = true;
+    check_screen_row(0, "   1   some words");
+    check_screen_row(1, "       \xbb that go on");
+    check_screen_row(2, "       \xbb and on");
+    check_screen_row(3, "   2 next");
+    stop();
+}
+
+static void sideways(void)
+{
+    start("0123456789012345678901234567890123456789\n\tab\n", 25, 5);
+    press("gl");
+    check_screen_row(0, "   1 567890123456789");
+    check_screen_row(1, "   2");
+    press("gh");
+    check_screen_row(0, "   1 01234567890123456789");
+    stop();
+}
+
+static void a_very_long_line(void)
+{
+    static char line[500 * 1024];
+    memset(line, 'x', sizeof line - 1);
+    memcpy(line + 400000, "\there", 5);
+    start(line, 40, 5);
+    ed.settings.soft_wrap = true;
+    ed.settings.line_numbers = LINE_NUMBERS_NONE;
+    press("gl");
+    check_screen_row(0, "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx");
+    ed.view->left = 399998;
+    check_screen_row(0, "xx herexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx");
+    stop();
+}
+
+static void odd_characters(void)
+{
+    start("a\x01\x7f\x9f\xe9\r\nb", 40, 5);
+    check_screen_row(0, "   1 a\xb7\xb7\xb7\xe9");
+    stop();
+}
+
+static void selections(void)
+{
+    start("one two\n\tx\n\nend", 20, 7);
+    use_test_colours();
+    ed.settings.scrolloff = 0;
+    check_row_marks(0, "C...................");
+    press("e");
+    check_row_marks(0, "PPC.................");
+    press("gl");
+    press("l");
+    check_row_marks(0, ".......C............");
+    press("jgh");
+    check_row_marks(1, "CPPP................");
+    press("%");
+    check_row_marks(0, "PPPPPPPP............");
+    check_row_marks(1, "PPPPPP..............");
+    check_row_marks(2, "P...................");
+    check_row_marks(3, "PPC.................");
+    press("gel");
+    press("ll");
+    check_row_marks(3, "...C................");
+    press("ggC<A-;>");
+    check_row_marks(0, "c...................");
+    check_row_marks(1, "CPPP.............");
+    stop();
+}
+
+static void cursor_is_reversed_by_default(void)
+{
+    start("a", 40, 5);
+    render(&grid);
+    Cell cursor = grid.cells[5], beside = grid.cells[6];
+    check(cursor.bg == beside.fg && cursor.fg == theme.styles[UI_SELECTION_PRIMARY].bg && cursor.mods == 0);
+    stop();
+}
+
+static void split_screens(void)
+{
+    start("one\ntwo", 41, 6);
+    press("<C-w>vj");
+    check_text(screen(),
+               "   1 one            |   1 one\n"
+               "   2 two            |   2 two\n"
+               "                    |\n"
+               "                    |\n"
+               "      [s 1 sel  1:1 | NOR  [s 1 sel  2:1\n"
+               "\n");
+    stop();
+}
+
+static void messages_and_waiting_keys(void)
+{
+    start("abc", 40, 5);
+    press("ga");
+    check_screen_row(4, "no last accessed buffer");
+    press("12<C-w>");
+    check_screen_row(4, "                         12<C-w>");
+    press("<esc>f");
+    check_screen_row(4, "                         f");
+    press("<esc>\"a");
+    check_screen_row(3, " NOR  [scratch]       1 sel  reg=a  1:1");
+    check_screen_row(4, "");
+    press("<esc>Q<esc>");
+    check_screen_row(4, "                                     [@]");
+    stop();
+}
+
+// However small the window gets, nothing is drawn outside it.
+static void tiny_windows(void)
+{
+    start("some text\nhere", 80, 25);
+    ed.settings.soft_wrap = true;
+    press("<C-w>v<C-w>s");
+    for (int width = 1; width < 30; width += 3)
+        for (int height = 1; height < 9; height++) {
+            check(grid_resize(&grid, width, height));
+            editor_resize(width, height);
+            press("wj<C-w>wkb");
+            screen();
+        }
+    check(grid_resize(&grid, 80, 25));
+    editor_resize(80, 25);
+    check_screen_row(0, "   1 some text                         |   1 some text");
+    stop();
+}
+
+void tests(void)
+{
+    a_whole_screen();
+    an_empty_file();
+    relative_numbers();
+    wide_numbers();
+    soft_wrapping();
+    sideways();
+    a_very_long_line();
+    odd_characters();
+    selections();
+    cursor_is_reversed_by_default();
+    split_screens();
+    messages_and_waiting_keys();
+    tiny_windows();
+}

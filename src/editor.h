@@ -9,7 +9,10 @@
 
 typedef enum { MODE_NORMAL, MODE_SELECT, MODE_INSERT } Mode;
 
+typedef enum { LINE_NUMBERS_ABSOLUTE, LINE_NUMBERS_RELATIVE, LINE_NUMBERS_NONE } LineNumbers;
+
 typedef struct {
+    LineNumbers line_numbers;
     bool soft_wrap;
     int scrolloff;
 } Settings;
@@ -42,6 +45,7 @@ typedef struct {
     FindChar asked_find;        // f, t, F or T waiting for its character
     FindChar last_find;         // for Alt-.
     long last_find_count;
+    Buf pending;                // the keys of a command that isn't complete yet
     int chosen_register;        // picked with `"` for the next command; 0 when none was
 
     bool appending;             // `a`: step the cursor back when insert mode ends
@@ -79,6 +83,8 @@ Text *current_text(void);
 bool is_extending(void);        // in select mode, movements extend
 const char *line_ending(void);   // of the current file
 long repeat_count(void);        // the typed count, or 1
+// Columns taken by line numbers and the space around them.
+int gutter_width(const View *view);
 Layout view_layout(const View *view);
 // Replace the selection. Says so, and changes nothing, if there was no memory.
 void set_selection(Selection *next);

@@ -36,6 +36,7 @@ void open_marked(const char *marked)
         }
     }
     editor_init(40, 12); // ten rows of text, a status line and the message row
+    ed.settings.line_numbers = LINE_NUMBERS_NONE;
     show_document(add_document(buf_string(&text), text.len));
     ed.view->doc->indent_with_tabs = false;
     buf_free(&text);

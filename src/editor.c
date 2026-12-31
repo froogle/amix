@@ -8,6 +8,7 @@
 #include "commands.h"
 #include "registers.h"
 #include "splits.h"
+#include "theme.h"
 
 #define MAX_COUNT 100000
 
@@ -17,6 +18,7 @@ bool editor_init(int width, int height)
 {
     memset(&ed, 0, sizeof ed);
     ed.settings = (Settings){.soft_wrap = false, .scrolloff = 5};
+    theme_use_default();
     platform_current_folder(&ed.folder);
     Document *scratch = add_document("", 0);
     return scratch && splits_init(scratch, width, height - 1);
@@ -35,6 +37,7 @@ void editor_free(void)
         remove_document(ed.documents);
     buf_free(&ed.folder);
     buf_free(&ed.status);
+    buf_free(&ed.pending);
     buf_free(&ed.insert_keys);
     buf_free(&ed.macro_keys);
     registers_free();
@@ -87,9 +90,25 @@ long repeat_count(void)
     return ed.count > 0 ? ed.count : 1;
 }
 
+int gutter_width(const View *view)
+{
+    if (ed.settings.line_numbers == LINE_NUMBERS_NONE)
+        return 0;
+    int digits = 3;
+    for (long lines = text_line_count(&view->doc->text) / 1000; lines > 0; lines /= 10)
+        digits++;
+    bool room_for_text = view->width >= digits + 2 + 10;
+    return room_for_text ? digits + 2 : 0;
+}
+
+static int text_width(const View *view)
+{
+    return view->width - gutter_width(view);
+}
+
 Layout view_layout(const View *view)
 {
-    return (Layout){ed.settings.soft_wrap ? view->width : 0, view->doc->tab_width};
+    return (Layout){ed.settings.soft_wrap ? text_width(view) : 0, view->doc->tab_width};
 }
 
 void set_selection(Selection *next)
@@ -156,11 +175,12 @@ static void scroll_across(View *view, const Row *row, long cursor)
         return;
     }
     long column = row_column(&view->doc->text, view_layout(view), row, cursor);
-    long margin = view->width > 12 ? 5 : 0;
+    int width = text_width(view);
+    long margin = width > 12 ? 5 : 0;
     if (column < view->left + margin)
         view->left = column > margin ? column - margin : 0;
-    if (column >= view->left + view->width - margin)
-        view->left = column - view->width + margin + 1;
+    if (column >= view->left + width - margin)
+        view->left = column - width + margin + 1;
 }
 
 void cursor_rows(const View *view, int *highest, int *lowest)
@@ -237,6 +257,7 @@ static void normal_key(int key)
     if (!ed.menu && take_digit(key))
         return;
     ed.menu = NULL;
+    key_write(&ed.pending, key);
     const Binding *binding = find_binding(map, key);
     if (key == KEY_ESC && map == &normal_keys)
         exit_select_mode();
@@ -268,6 +289,8 @@ void editor_key(int key)
     } else {
         normal_key(key);
     }
+    if (!ed.menu && !ed.on_key)
+        buf_clear(&ed.pending);
     if (ed.mode != MODE_INSERT)
         document_commit(ed.view);
     scroll_to_cursor(ed.view);
