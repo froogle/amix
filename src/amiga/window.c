@@ -167,6 +167,15 @@ static void choose_font(void)
     }
 }
 
+void window_want_ticks(bool wanted)
+{
+    ULONG flags = window->IDCMPFlags & ~IDCMP_INTUITICKS;
+    if (wanted)
+        flags |= IDCMP_INTUITICKS;
+    if (flags != window->IDCMPFlags)
+        ModifyIDCMP(window, flags);
+}
+
 #define ESCAPE_CODE 0x45 // of the key itself, whatever the keymap
 
 bool platform_escape_is_waiting(void)

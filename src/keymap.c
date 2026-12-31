@@ -21,6 +21,7 @@ static const Binding goto_bindings[] = {
     {'a', goto_last_accessed_file, "Goto last accessed file", 0},
     {'m', goto_last_modified_file, "Goto last modified file", 0},
     {'.', goto_last_change, "Goto last modification", 0},
+    {'w', goto_word, "Jump to a two-character label", 0},
 };
 static const Keymap goto_menu = KEYMAP("Goto", goto_bindings);
 

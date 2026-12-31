@@ -29,6 +29,13 @@ bool editor_takes_alt(int letter);
 bool editor_has_work(void);
 bool editor_work(void);
 
+// The box with the keys that can follow comes only after a short rest, as
+// drawing it takes a slow machine longer than typing the next key. While
+// editor_wants_ticks, call editor_tick every tenth of a second. That says
+// whether the window looks different now.
+bool editor_wants_ticks(void);
+bool editor_tick(void);
+
 // The mouse, in characters from the top left of the window. Pressing the left
 // button moves the cursor there, or adds one; moving it then selects. A drag
 // says false when it changed nothing.

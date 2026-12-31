@@ -23,6 +23,21 @@ void match_brackets(void)
 
 // ---- Putting something round each selection
 
+static const Hint pair_hints[] = {
+    {"m", "Nearest matching pair"},
+    {"( or )", "Parentheses"},
+    {"{ or }", "Curly braces"},
+    {"< or >", "Angled brackets"},
+    {"[ or ]", "Square brackets"},
+    {"", "... or any character"},
+};
+#define PAIR_HINTS (int)(sizeof pair_hints / sizeof *pair_hints)
+
+static const HintList add_hints = {"Surround selections with", pair_hints + 1, PAIR_HINTS - 1};
+static const HintList replace_hints = {"Replace surrounding pair of", pair_hints, PAIR_HINTS};
+static const HintList replace_with_hints = {"Replace with a pair of", pair_hints + 1, PAIR_HINTS - 1};
+static const HintList delete_hints = {"Delete surrounding pair of", pair_hints, PAIR_HINTS};
+
 static void surround_with(int key)
 {
     if (key > 255 || key == KEY_TAB)
@@ -49,6 +64,7 @@ static void surround_with(int key)
 void surround_add(void)
 {
     ed.on_key = surround_with;
+    ed.on_key_hints = &add_hints;
 }
 
 // ---- Replacing and deleting what is round it
@@ -164,11 +180,13 @@ static void replace_sides_of(int key)
     set_selection(&found);
     ed.on_key = replace_sides_with;
     ed.on_escape = select_as_before;
+    ed.on_key_hints = &replace_with_hints;
 }
 
 void surround_replace(void)
 {
     ed.on_key = replace_sides_of;
+    ed.on_key_hints = &replace_hints;
 }
 
 static void delete_sides_of(int key)
@@ -180,6 +198,7 @@ static void delete_sides_of(int key)
 void surround_delete(void)
 {
     ed.on_key = delete_sides_of;
+    ed.on_key_hints = &delete_hints;
 }
 
 // ---- Selecting what is in or around something
@@ -237,14 +256,34 @@ static void select_object(int key)
     map_ranges(object_at);
 }
 
+static const Hint object_hints[] = {
+    {"w", "Word"},
+    {"W", "WORD"},
+    {"p", "Paragraph"},
+    {"t", "Type definition"},
+    {"f", "Function"},
+    {"a", "Argument/parameter"},
+    {"c", "Comment"},
+    {"T", "Test"},
+    {"e", "Data structure entry"},
+    {"m", "Closest surrounding pair"},
+    {"", "... or any character acting as a pair"},
+};
+#define OBJECT_HINTS (int)(sizeof object_hints / sizeof *object_hints)
+
+static const HintList around_hints = {"Match around", object_hints, OBJECT_HINTS};
+static const HintList inside_hints = {"Match inside", object_hints, OBJECT_HINTS};
+
 void select_around(void)
 {
+    ed.on_key_hints = &around_hints;
     with_around = true;
     ed.on_key = select_object;
 }
 
 void select_inside(void)
 {
+    ed.on_key_hints = &inside_hints;
     with_around = false;
     ed.on_key = select_object;
 }

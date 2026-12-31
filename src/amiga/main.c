@@ -73,6 +73,8 @@ static bool handle(const struct IntuiMessage *message)
     case IDCMP_NEWSIZE:
         window_resized();
         return true;
+    case IDCMP_INTUITICKS:
+        return editor_tick();
     case IDCMP_RAWKEY:
         return key_pressed(message);
     case IDCMP_MOUSEBUTTONS:
@@ -105,6 +107,7 @@ static void run_editor(void)
             changed |= handle(message);
             ReplyMsg((struct Message *)message);
         }
+        window_want_ticks(editor_wants_ticks());
     }
 }
 

@@ -7,6 +7,7 @@
 //   keys <keys, as Helix writes them> all at once, then wait until amix rests
 //   time <n> <keys>                   the same n times, and say how long each took
 //   busy <keys>                       those, then j without waiting, and say how long until amix takes it
+//   wait <n>                          fiftieths of a second
 //   click <x> <y> [alt]               in characters; drag <x> <y> <x> <y>
 //   wheel <x> <y> up|down             with the pointer there
 //   close                             click on the close gadget
@@ -437,6 +438,8 @@ static void run(const char *command, const char *rest)
         time_keys(atoi(rest), strchr(rest, ' ') + 1);
     } else if (strcmp(command, "busy") == 0) {
         time_while_busy(rest);
+    } else if (strcmp(command, "wait") == 0) {
+        Delay(atoi(rest));
     } else if (strcmp(command, "click") == 0 && sscanf(rest, "%d %d %19s", &a, &b, word) >= 2) {
         click(a, b, word[0] ? IEQUALIFIER_LALT : 0);
     } else if (strcmp(command, "drag") == 0 && sscanf(rest, "%d %d %d %d", &a, &b, &c, &d) == 4) {

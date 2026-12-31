@@ -20,6 +20,8 @@ void window_resized(void);
 void window_draw(void);
 
 struct Window *window_get(void);
+// Get a message ten times a second, or no longer.
+void window_want_ticks(bool wanted);
 // Which character is at this place. May be outside the window.
 void window_cell_at(int mouse_x, int mouse_y, int *x, int *y);
 

@@ -1,6 +1,7 @@
 // Movement commands.
 #include "commands.h"
 #include "jumps.h"
+#include "labels.h"
 
 static Range put_cursor(Range r, long pos)
 {
@@ -278,6 +279,61 @@ void goto_last_change(void)
     long pos = document_last_change(ed.view->doc);
     if (pos >= 0)
         put_every_cursor(pos, is_extending());
+}
+
+// ---- gw: going to a word by the two letters of its label
+
+static int first_letter;
+
+static void forget_labels(void)
+{
+    labels.count = 0;
+}
+
+static bool is_label_letter(int key)
+{
+    return key >= 'a' && key <= 'z';
+}
+
+static void take_second_letter(int key)
+{
+    long i = first_letter * LABEL_LETTERS + key - 'a';
+    bool exists = is_label_letter(key) && i < labels.count;
+    Range word = exists ? labels.words[i] : range_make(0, 0), old = selection_primary(&ed.view->selection);
+    forget_labels();
+    if (!exists)
+        return;
+    Selection next = {0};
+    if (!is_extending())
+        word = range_make(range_from(word), range_to(word));
+    else if (range_is_forward(word))
+        word.anchor = word.anchor < range_from(old) ? word.anchor : range_from(old);
+    else
+        word.anchor = word.anchor > range_to(old) ? word.anchor : range_to(old);
+    selection_add(&next, word);
+    set_selection(&next);
+}
+
+static void take_first_letter(int key)
+{
+    first_letter = key - 'a';
+    if (!is_label_letter(key) || first_letter * LABEL_LETTERS >= labels.count) {
+        forget_labels();
+        return;
+    }
+    ed.on_key = take_second_letter;
+    ed.on_escape = forget_labels;
+}
+
+void goto_word(void)
+{
+    const Text *t = current_text();
+    long first = text_line_of(t, ed.view->top), below = first + ed.view->height;
+    labels_find(t, cursor_of(selection_primary(&ed.view->selection)), text_line_start(t, first), text_line_start(t, below));
+    if (labels.count == 0)
+        return;
+    ed.on_key = take_first_letter;
+    ed.on_escape = forget_labels;
 }
 
 void goto_last_line(void)

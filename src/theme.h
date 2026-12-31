@@ -28,6 +28,9 @@ typedef enum {
     UI_STATUSLINE_INACTIVE,
     UI_WINDOW,
     UI_WRAP,
+    UI_LABEL,
+    UI_HINTS,
+    UI_HINTS_TEXT,
     UI_ERROR, // also words such as FIXME in comments
     // Parts of a program's text.
     SYN_ATTRIBUTE,

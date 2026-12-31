@@ -243,6 +243,33 @@ def keys_while_colouring(out):
     assert out.times[0] <= (400 if "a600" in out.machine else 150), out.times
 
 
+# There are no entries in it, so that ]e would first colour all of it.
+@case("""start SYS:amix SYS:many.c
+busy ]e<esc>
+show""", SLOW)
+def stopping_a_long_search(out):
+    assert out.times[0] <= 1500, out.times
+    assert out.screens[0][1].startswith("   2 static"), out.screens
+
+
+@case("""start SYS:amix SYS:code.c
+keys jjz
+wait 50
+picture keys
+show
+time 1 z
+time 1 gw
+picture labels
+keys ab
+show""", SLOW)
+def boxes_and_labels(out):
+    slow = "a600" in out.machine
+    box, after = out.screens
+    assert "+View--" in box[6] and "Align view center" in box[7], box
+    assert "Align" not in "".join(after) and after[-2].rstrip().endswith("2:13"), after
+    assert out.times[1] <= (1200 if slow else 500), out.times
+
+
 @case("""start SYS:amix SYS:many.c
 keys /NUMBER_399<backspace>8
 show

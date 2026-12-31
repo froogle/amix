@@ -125,7 +125,7 @@ static void a_theme(void)
         "constant = '255'\n"
         "'ui.cursor' = {}\n"
         "'ui.cursor.insert' = { bg = 'red' }\n"
-        "'ui.popup' = 'no such colour'\n" // amix doesn't have that
+        "'ui.menu' = 'no such colour'\n" // amix doesn't have that
         "[palette]\n"
         "plum = '#8E4585ff'\n");
     load("mine", true, "");

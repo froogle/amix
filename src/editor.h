@@ -4,6 +4,7 @@
 
 #include "app.h"
 #include "document.h"
+#include "hints.h"
 #include "motion.h"
 #include "wrap.h"
 
@@ -31,6 +32,8 @@ typedef struct Keymap {
     bool is_sticky; // stays open until Esc
 } Keymap;
 
+#define TICKS_BEFORE_HINTS 3
+
 typedef struct {
     Mode mode;
     Settings settings;
@@ -43,6 +46,8 @@ typedef struct {
     const Keymap *sticky_menu;  // `Z`: used until Esc
     void (*on_key)(int key);    // a command waiting for one more key
     void (*on_escape)(void);    // what to do when that is Esc, if anything
+    const HintList *on_key_hints; // which key that may be, if there is something to say
+    int ticks_rested;           // tenths of a second since the last key, up to TICKS_BEFORE_HINTS
     Buf status;                 // message on the bottom line
     bool status_is_error;
     FindChar asked_find;        // f, t, F or T waiting for its character

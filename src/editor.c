@@ -337,6 +337,7 @@ void editor_key(int key)
 {
     buf_clear(&ed.status);
     highlight_go_on();
+    ed.ticks_rested = 0;
     if (ed.macro_register && ed.replay_depth == 0)
         key_write(&ed.macro_keys, key);
     if (ed.on_key) {
@@ -344,6 +345,7 @@ void editor_key(int key)
         void (*on_escape)(void) = ed.on_escape;
         ed.on_key = NULL;
         ed.on_escape = NULL;
+        ed.on_key_hints = NULL;
         if (ed.mode == MODE_INSERT)
             buf_add(&ed.insert_keys, &key, sizeof key);
         if (key != KEY_ESC)
@@ -364,6 +366,16 @@ void editor_key(int key)
     if (ed.mode != MODE_INSERT)
         document_commit(ed.view);
     scroll_to_cursor(ed.view);
+}
+
+bool editor_wants_ticks(void)
+{
+    return hints_exist() && ed.ticks_rested < TICKS_BEFORE_HINTS;
+}
+
+bool editor_tick(void)
+{
+    return editor_wants_ticks() && ++ed.ticks_rested == TICKS_BEFORE_HINTS;
 }
 
 // ---- Work that can wait

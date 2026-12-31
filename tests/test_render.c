@@ -448,6 +448,69 @@ static void colours_that_follow(void)
     stop();
 }
 
+static void which_keys_can_follow(void)
+{
+    start("one\ntwo\nthree\nfour\nfive\n", 45, 12);
+    press("Z");
+    check(editor_wants_ticks() && !editor_tick() && !editor_tick());
+    check_screen_row(0, "   1 one");
+    check(editor_tick() && !editor_wants_ticks());
+    // It is cut off where the window ends.
+    check_screen_row(0, "+View---------------------------------------+");
+    check_screen_row(1, "| z, c            Align view center         |");
+    check_screen_row(9, "+-------------------------------------------+");
+    // The next key makes it go. Z itself stays.
+    press("j");
+    check_screen_row(1, "   3 three");
+    check(editor_wants_ticks());
+    press("<esc>");
+    check(!editor_wants_ticks() && !editor_tick());
+    stop();
+    // At the right, just above the status line. A command can have one too.
+    start("one\n", 60, 14);
+    press("ms");
+    for (int i = 0; i < TICKS_BEFORE_HINTS; i++)
+        editor_tick();
+    check_screen_row(5, "                            +Surround selections with------+");
+    check_screen_row(6, "                            | ( or )  Parentheses          |");
+    check_screen_row(11, "                            +------------------------------+");
+    press("(");
+    check_screen_row(5, "");
+    stop();
+    // One that waits for a key we know nothing of has none.
+    start("one\n", 60, 14);
+    press("f");
+    check(!editor_wants_ticks());
+    stop();
+    // Any size.
+    for (int width = 1; width < 50; width++)
+        for (int height = 2; height < 12; height++) {
+            start("one\n", width, height);
+            press("mi");
+            while (editor_wants_ticks())
+                editor_tick();
+            render(&grid);
+            stop();
+        }
+}
+
+static void labels_on_words(void)
+{
+    start("one a (two)\n\tthree\n", 40, 6);
+    ed.settings.soft_wrap = true;
+    press("gw");
+    check_screen_row(0, "   1 one a (aao)");
+    check_screen_row(1, "   2     abree");
+    check(style_at(12, 0).bg == theme.styles[UI_LABEL].fg);
+    press("ab");
+    check_screen_row(1, "   2     three");
+    press("gw");
+    check_screen_row(0, "   1 abe a (aao)");
+    press("<esc>");
+    check_screen_row(0, "   1 one a (two)");
+    stop();
+}
+
 void tests(void)
 {
     a_whole_screen();
@@ -468,4 +531,6 @@ void tests(void)
     colours_that_follow();
     colours_in_two_splits();
     underlines_that_stop();
+    which_keys_can_follow();
+    labels_on_words();
 }

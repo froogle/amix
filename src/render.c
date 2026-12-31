@@ -6,6 +6,8 @@
 
 #include "buffers.h"
 #include "editor.h"
+#include "hints.h"
+#include "labels.h"
 #include "prompt.h"
 #include "splits.h"
 #include "theme.h"
@@ -319,6 +321,28 @@ static void draw_line_number(Grid *grid, const View *view, long line, int y, lon
         put(grid, x--, y, '0' + number % 10, style);
 }
 
+// Over the text of this row, where any are.
+static void draw_labels(Grid *grid, const View *view, const Row *row, int y)
+{
+    const Text *t = &view->doc->text;
+    Layout layout = view_layout(view);
+    // Reversed, unlike Helix, as with four colours it would look as the text does.
+    Style style = styled(UI_LABEL);
+    style.mods ^= REVERSED;
+    int x0 = view->x + gutter_width(view), end = view->x + view->width;
+    for (long i = 0; i < labels.count; i++) {
+        long pos = range_from(labels.words[i]);
+        for (int letter = 0; letter < 2; letter++, pos++) {
+            if (pos < row->start || pos >= row->end)
+                continue;
+            long x = x0 + row_column(t, layout, row, pos) - shown_from(view, row->line);
+            long number = letter == 0 ? i / LABEL_LETTERS : i % LABEL_LETTERS;
+            if (x >= x0 && x < end)
+                put(grid, x, y, 'a' + number, style);
+        }
+    }
+}
+
 // At most this much is done to have the colours right at once. When that isn't
 // enough, they follow when no key is waiting.
 #define COLOURED_AT_ONCE 1000
@@ -339,6 +363,8 @@ static void draw_text(Grid *grid, const View *view)
         if (gutter_width(view) > 0 && is_first)
             draw_line_number(grid, view, row.line, view->y + i, cursor_line);
         draw_row(grid, view, &row, view->y + i, &marks, styles);
+        if (view == ed.view && labels.count > 0)
+            draw_labels(grid, view, &row, view->y + i);
         more = row_down(t, layout, &row);
     }
 }
@@ -411,6 +437,51 @@ static void draw_message_row(Grid *grid)
     }
 }
 
+// ---- The box with the keys that can follow
+
+static int longer(int a, const char *text)
+{
+    int b = strlen(text);
+    return a > b ? a : b;
+}
+
+// In the lower right corner, just above the status line. What doesn't fit on
+// the left or at the bottom is left out.
+static void draw_hints(Grid *grid)
+{
+    static Hints hints;
+    if (!hints_exist() || ed.ticks_rested < TICKS_BEFORE_HINTS)
+        return;
+    hints_make(&hints);
+    int keys_width = 0, help_width = 0;
+    for (int i = 0; i < hints.count; i++) {
+        keys_width = longer(keys_width, hints.rows[i].keys);
+        help_width = longer(help_width, hints.rows[i].help);
+    }
+    int width = keys_width + 2 + help_width + 4, bottom = grid->height - 3;
+    int left = grid->width > width ? grid->width - width : 0, right = grid->width - 1;
+    int top = bottom - hints.count - 1;
+    if (top < 0)
+        top = 0;
+    Style border = styled(UI_HINTS), text = border;
+    Style wanted = theme.styles[UI_HINTS_TEXT];
+    text.fg = wanted.fg ? wanted.fg : text.fg;
+    for (int y = top; y <= bottom; y++) {
+        bool is_edge = y == top || y == bottom;
+        fill(grid, left, y, right, border);
+        for (int x = left; is_edge && x < right; x++)
+            put(grid, x, y, '-', border);
+        put(grid, left, y, is_edge ? '+' : '|', border);
+        put(grid, right, y, is_edge ? '+' : '|', border);
+        int row = y - top - 1;
+        if (is_edge || row >= hints.count)
+            continue;
+        put_text(grid, left + 2, y, right, hints.rows[row].keys, text);
+        put_text(grid, left + 2 + keys_width + 2, y, right, hints.rows[row].help, text);
+    }
+    put_text(grid, left + 1, top, right, hints.title, border);
+}
+
 void render(Grid *grid)
 {
     memset(is_look_known, 0, sizeof is_look_known);
@@ -427,6 +498,7 @@ void render(Grid *grid)
         for (int y = view->y; y <= view->y + view->height; y++)
             put(grid, view->x + view->width, y, '|', styled(UI_WINDOW));
     }
+    draw_hints(grid);
     // Last, so that a window too small for everything still shows messages.
     fill(grid, 0, grid->height - 1, grid->width, plain());
     draw_message_row(grid);

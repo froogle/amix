@@ -33,6 +33,7 @@ void goto_line(void);
 void goto_file_start(void);
 void goto_last_line(void);
 void goto_last_change(void);
+void goto_word(void);
 void goto_window_top(void);
 void goto_window_center(void);
 void goto_window_bottom(void);

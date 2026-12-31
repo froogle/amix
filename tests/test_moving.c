@@ -209,8 +209,27 @@ static void scrolling(void)
     close_editor();
 }
 
+static void going_to_a_label(void)
+{
+    static const char text[] = "abc #[d|]#e fghi\nj kl mno\n";
+    check_keys(text, "gwaa", "abc de #[fghi|]#\nj kl mno\n");
+    check_keys(text, "gwab", "#[abc|]# de fghi\nj kl mno\n");
+    check_keys(text, "gwad", "abc de fghi\nj kl #[mno|]#\n");
+    check_keys(text, "vgwaa", "abc #[de fghi|]#\nj kl mno\n");
+    check_keys(text, "vgwab", "#[|abc d]#e fghi\nj kl mno\n");
+    check_keys("ab c#[d|]#", "gwaa", "#[ab|]# cd");
+    check_keys("ab#[ |]#cd", "gwaa", "ab #[cd|]#");
+    // No such label. The first letter alone can say so, and then the next key
+    // is a command again.
+    check_keys(text, "gwaed", "abc #[e|]# fghi\nj kl mno\n");
+    check_keys(text, "gwzd", "abc #[e|]# fghi\nj kl mno\n");
+    check_keys(text, "gwa<esc>d", "abc #[e|]# fghi\nj kl mno\n");
+    check_keys("#[a|]# b\n", "gwd", "#[ |]#b\n");
+}
+
 void tests(void)
 {
+    going_to_a_label();
     characters_and_lines();
     words();
     modes();
