@@ -4,6 +4,7 @@
 
 #include "buffers.h"
 #include "commands.h"
+#include "matching.h"
 #include "prompt.h"
 #include "settings.h"
 #include "theme_files.h"
@@ -12,9 +13,6 @@
 // and time.
 #define MOST_CHOICES 200
 #define LONGEST_NAME 110
-
-// From the best to the worst.
-typedef enum { IS_ALIAS, STARTS_WITH_IT, HAS_IT, HAS_ITS_LETTERS, NO_MATCH } Match;
 
 typedef struct {
     Match match;
@@ -72,41 +70,9 @@ bool completion_has_work(void)
 
 // ---- Which names fit what was typed
 
-static bool same_letter(char a, char b)
-{
-    return lower_case((unsigned char)a) == lower_case((unsigned char)b);
-}
-
-static bool starts_with(const char *name, const char *start)
-{
-    while (*start && same_letter(*name, *start)) {
-        name++;
-        start++;
-    }
-    return !*start;
-}
-
 static Match match_of(const char *name)
 {
-    const char *wanted = buf_string(&typed);
-    if (starts_with(name, wanted))
-        return STARTS_WITH_IT;
-    for (const char *at = name; *at; at++)
-        if (starts_with(at, wanted))
-            return HAS_IT;
-    for (; *name; name++)
-        if (same_letter(*name, *wanted) && !*++wanted)
-            return HAS_ITS_LETTERS;
-    return NO_MATCH;
-}
-
-static int compare_names(const char *a, const char *b)
-{
-    while (*a && same_letter(*a, *b)) {
-        a++;
-        b++;
-    }
-    return lower_case((unsigned char)*a) - lower_case((unsigned char)*b);
+    return match_name(name, buf_string(&typed));
 }
 
 // Commands stay in the order of their lists. All others go by the alphabet.
@@ -156,12 +122,6 @@ static void add_command(const TypedCommand *command)
 }
 
 // ---- Files
-
-static bool has_ending(const char *name, const char *ending)
-{
-    long len = strlen(name), ending_len = strlen(ending);
-    return len > ending_len && compare_names(name + len - ending_len, ending) == 0;
-}
 
 static void add_from_folder(const char *file, bool is_folder)
 {
