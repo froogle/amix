@@ -59,7 +59,24 @@ static int count_unchanged(const Grid *shown, const Grid *next, Area area)
     return count;
 }
 
-static bool scroll_area(Grid *shown, const Grid *next, Area area, const Painter *painter)
+// Leaves out the rows at the top and bottom that are right where they are, such
+// as those above a new line. The first `margin` cells may be anything: they are
+// line numbers, which take little time to draw.
+static Area only_what_moves(const Grid *shown, const Grid *next, Area area, int margin)
+{
+    Area text = {area.x + margin, area.y, area.width - margin, 1};
+    for (int side = 0; side < 2; side++)
+        while (area.height > 1) {
+            text.y = side == 0 ? area.y : area.y + area.height - 1;
+            if (count_unchanged(shown, next, text) == 0)
+                break;
+            area.y += side == 0;
+            area.height--;
+        }
+    return area;
+}
+
+static bool scroll_area(Grid *shown, const Grid *next, Area area, int margin, const Painter *painter)
 {
     static unsigned int shown_rows[MAX_ROWS], next_rows[MAX_ROWS];
     if (area.height > MAX_ROWS || area.width <= 0 || count_unchanged(shown, next, area) > area.height / 2)
@@ -81,6 +98,9 @@ static bool scroll_area(Grid *shown, const Grid *next, Area area, const Painter 
     if (best == 0 || best_right <= worth_it)
         return false;
 
+    area = only_what_moves(shown, next, area, margin);
+    if (area.height <= (best > 0 ? best : -best))
+        return false;
     painter->scroll(area, best);
     int step = best > 0 ? 1 : -1;
     int y = best > 0 ? 0 : area.height - 1;
@@ -103,13 +123,13 @@ static void scroll_focused_view(Grid *shown, const Grid *next, const Painter *pa
     if (!fits)
         return;
     Area all = {view->x, view->y, view->width, view->height};
-    if (scroll_area(shown, next, all, painter))
+    int gutter = gutter_width(view);
+    if (scroll_area(shown, next, all, gutter, painter))
         return;
     // Relative line numbers stay put while the text moves.
-    int gutter = gutter_width(view);
     Area text = {view->x + gutter, view->y, view->width - gutter, view->height};
     if (gutter > 0)
-        scroll_area(shown, next, text, painter);
+        scroll_area(shown, next, text, 0, painter);
 }
 
 // ---- Drawing what is left

@@ -109,6 +109,20 @@ static void only_what_changed_is_drawn(void)
     stop();
 }
 
+// The lines below a new one near the bottom are right already.
+static void a_new_line_near_the_bottom(void)
+{
+    open_lines_of_text(100);
+    ed.settings.line_numbers = LINE_NUMBERS_ABSOLUTE;
+    press("40ji");
+    update();
+    press("<ret>");
+    update();
+    check(scrolls == 1);
+    check(cells_drawn < 100);
+    stop();
+}
+
 static void any_keys_give_the_right_screen(void)
 {
     static const char *const keys[] = {
@@ -189,6 +203,7 @@ static void enough_pens_give_every_color(void)
 void tests(void)
 {
     only_what_changed_is_drawn();
+    a_new_line_near_the_bottom();
     any_keys_give_the_right_screen();
     growing_without_memory();
     few_pens_stay_readable();
