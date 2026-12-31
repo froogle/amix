@@ -2,15 +2,8 @@
 #ifndef BRACKETS_H
 #define BRACKETS_H
 
+#include "code_reader.h"
 #include "document.h"
-
-// The two characters that go round something. For most they are the same.
-typedef struct {
-    int open, close;
-} Pair;
-
-// The pair that has this character on either side.
-Pair pair_of(int c);
 
 // Where the other bracket or quote is, or -1. In a program, brackets in strings
 // and comments don't count, and with `from_inside` a place between two of them
