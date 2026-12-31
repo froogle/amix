@@ -3,10 +3,11 @@
 #include "prompt.h"
 #include "splits.h"
 
-// Nowhere while something is typed at the bottom: that may move the cursor.
+// Nowhere while something is typed at the bottom or put back later: that may
+// move the cursor.
 static Split *split_at(int x, int y)
 {
-    if (prompt.is_open)
+    if (prompt.is_open || ed.on_escape)
         return NULL;
     for (Split *split = first_split(); split; split = next_split(split)) {
         const View *view = split->view;

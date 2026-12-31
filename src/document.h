@@ -88,7 +88,6 @@ struct Document {
     long saved_id;       // the revision that is on disk
     View *views;
     Jump *jumps;
-    long last_change;    // where the latest edit ended, or -1
     LineStates states;   // what the highlighter knows at the start of each line
 };
 
@@ -110,6 +109,9 @@ void jump_free(Jump *jump);
 bool document_change(View *view, const EditList *list, Selection *after);
 // End the current undo step.
 void document_commit(View *view);
+// Where the last change that isn't undone ended, or -1. Of several made at once,
+// it is the one at the primary selection.
+long document_last_change(const Document *doc);
 bool document_is_modified(const Document *doc);
 // Ends the current undo step first.
 void document_mark_saved(Document *doc);

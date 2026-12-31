@@ -5,6 +5,10 @@
 #include "code_reader.h"
 #include "document.h"
 
+// In C and Python, where the ] is of the index that follows the name at pos, as
+// that of a.b[1] from any of a.b, or -1.
+long end_of_index_after(Document *doc, long pos);
+
 // Where the other bracket or quote is, or -1. In a program, brackets in strings
 // and comments don't count, and with `from_inside` a place between two of them
 // leads to the closing one.

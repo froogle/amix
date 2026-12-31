@@ -94,13 +94,14 @@ void close_editor(void)
 
 void check_typing(const char *before, const char *keys, const char *after, const char *file, int line)
 {
-    check_typing_in(&language_text, before, keys, after, file, line);
+    check_typing_in(NULL, before, keys, after, file, line);
 }
 
 void check_typing_in(const Language *language, const char *before, const char *keys, const char *after, const char *file, int line)
 {
     open_marked(before);
-    document_set_language(ed.view->doc, language);
+    if (language)
+        document_set_language(ed.view->doc, language);
     press(keys);
     check_same(marked_text(), after, file, line);
     close_editor();

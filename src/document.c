@@ -179,7 +179,6 @@ static void step_run(Document *doc, const Step *s, bool undo)
         Change change = change_at(s, i, undo, moved);
         text_replace(&doc->text, change.at + moved, change.gone, put_in, change.added);
         put_in += change.added;
-        doc->last_change = change.at + moved + change.added;
         moved += change.added - change.gone;
     }
     for (View *view = doc->views; view; view = view->next_on_doc) {
@@ -317,6 +316,37 @@ void document_commit(View *view)
     h->bytes += revision_size(r);
     h->pending = false;
     trim_history(h);
+}
+
+// The piece that the primary selection was on, or else the first.
+static const Piece *main_piece(const Step *s, const Selection *before)
+{
+    Range primary = before->count ? selection_primary(before) : range_make(0, 0);
+    for (long i = 0; i < s->head.pieces; i++) {
+        const Piece *p = &s->pieces[i];
+        bool touches = p->start == range_from(primary) || (p->start + p->old_len > range_from(primary) && range_to(primary) > p->start);
+        if (touches)
+            return p;
+    }
+    return &s->pieces[0];
+}
+
+long document_last_change(const Document *doc)
+{
+    const Revision *r = &doc->history.revisions[doc->history.current];
+    if (r->steps.len == 0)
+        return -1;
+    Step s = step_at(&r->steps, 0);
+    if (s.head.pieces == 0)
+        return -1;
+    const Piece *piece = main_piece(&s, &r->before);
+    long pos = piece->start + piece->old_len;
+    for (long offset = 0; offset < r->steps.len; offset += s.head.size) {
+        s = step_at(&r->steps, offset);
+        Carrier c = {&s, false, 0, 0};
+        pos = carry(&c, pos, true);
+    }
+    return pos;
 }
 
 static void show_selection(View *view, const Selection *kept)
@@ -503,7 +533,6 @@ bool document_init(Document *doc, const char *data, long len)
         document_free(doc);
         return false;
     }
-    doc->last_change = -1;
     document_set_language(doc, &language_text);
     doc->crlf = text_uses_crlf(&doc->text);
     h->cap = 8;

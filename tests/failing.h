@@ -14,6 +14,8 @@ extern long platform_fail_count;
 extern bool platform_read_fails;
 // No clipboard can be reached while this is set.
 extern bool platform_clipboard_fails;
+// Esc seems to be waiting while this is set.
+extern bool platform_escape_waits;
 // Where the settings are, instead of where they are on this machine.
 extern const char *platform_settings_are_in;
 

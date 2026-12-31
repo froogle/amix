@@ -418,7 +418,7 @@ static Span item_before(Document *doc, long pos, int kind)
 
 // ---- Any kind
 
-Span object_round(Document *doc, long pos, int kind, bool around)
+static Span find_round(Document *doc, long pos, int kind, bool around)
 {
     if (kind == 'c')
         return comments_round(doc, pos, around);
@@ -427,7 +427,7 @@ Span object_round(Document *doc, long pos, int kind, bool around)
     return is_python(doc) ? python_object_round(doc, pos, kind, around) : c_object_round(doc, pos, kind, around);
 }
 
-Span object_after(Document *doc, long pos, int kind)
+static Span find_after(Document *doc, long pos, int kind)
 {
     if (kind == 'c')
         return comments_after(doc, pos);
@@ -436,11 +436,32 @@ Span object_after(Document *doc, long pos, int kind)
     return is_python(doc) ? python_object_after(doc, pos, kind) : c_object_after(doc, pos, kind);
 }
 
-Span object_before(Document *doc, long pos, int kind)
+static Span find_before(Document *doc, long pos, int kind)
 {
     if (kind == 'c')
         return comments_before(doc, pos);
     if (kind == 'a' || kind == 'e')
         return item_before(doc, pos, kind);
     return is_python(doc) ? python_object_before(doc, pos, kind) : c_object_before(doc, pos, kind);
+}
+
+// What was found by a search that Esc stopped may not be the right one.
+static Span unless_stopped(Span found)
+{
+    return highlight_was_stopped() ? NO_SPAN : found;
+}
+
+Span object_round(Document *doc, long pos, int kind, bool around)
+{
+    return unless_stopped(find_round(doc, pos, kind, around));
+}
+
+Span object_after(Document *doc, long pos, int kind)
+{
+    return unless_stopped(find_after(doc, pos, kind));
+}
+
+Span object_before(Document *doc, long pos, int kind)
+{
+    return unless_stopped(find_before(doc, pos, kind));
 }

@@ -219,10 +219,25 @@ void highlight_work(Document *doc, long bytes)
     }
 }
 
+static bool was_stopped;
+
+bool highlight_was_stopped(void)
+{
+    return was_stopped;
+}
+
+void highlight_go_on(void)
+{
+    was_stopped = false;
+}
+
 void highlight_reach(Document *doc, long line)
 {
-    while (!highlight_is_done(doc) && text_first_stale(&doc->text) <= line)
+    was_stopped = was_stopped || platform_escape_is_waiting();
+    while (!was_stopped && !highlight_is_done(doc) && text_first_stale(&doc->text) <= line) {
         highlight_work(doc, 1);
+        was_stopped = platform_escape_is_waiting();
+    }
 }
 
 bool highlight_line_start(Document *doc, long line, LineStart *start)

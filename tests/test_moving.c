@@ -5,6 +5,10 @@
 
 static void characters_and_lines(void)
 {
+    // A count may also come after the first key of two.
+    check_keys("a\nb\n#[c|]#\nd", "g2g", "a\n#[b|]#\nc\nd");
+    check_keys("#[a|]#bc", "g3|", "ab#[c|]#");
+    check_keys("#[a|]#\n\nb\n\nc", "]2p", "#[a\n\nb\n\n|]#c");
     check_keys("#[a|]#bc\nde", "lll", "abc#[\n|]#de");
     check_keys("#[a|]#bc\nde", "4lh", "abc#[\n|]#de");
     check_keys("ab#[c|]#", "llll", "abc#[|]#");

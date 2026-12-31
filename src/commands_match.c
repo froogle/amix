@@ -10,7 +10,9 @@
 static Range to_matching_bracket(Range r)
 {
     Text *t = current_text();
-    long match = matching_bracket(ed.view->doc, range_cursor(t, r), true);
+    long cursor = range_cursor(t, r), match = end_of_index_after(ed.view->doc, cursor);
+    if (match < 0)
+        match = matching_bracket(ed.view->doc, cursor, true);
     return match < 0 ? r : range_put_cursor(t, r, match, is_extending());
 }
 
@@ -23,7 +25,7 @@ void match_brackets(void)
 
 static void surround_with(int key)
 {
-    if (key > 255)
+    if (key > 255 || key == KEY_TAB)
         return;
     Pair pair = pair_of(key);
     char open = pair.open, close = pair.close;
@@ -139,9 +141,9 @@ static void select_as_before(void)
 static void replace_sides_with(int key)
 {
     select_as_before();
-    if (key > 255)
+    if (key > 255 || key == KEY_ENTER || key == KEY_TAB)
         return;
-    Pair pair = pair_of(key == KEY_ENTER ? '\n' : key);
+    Pair pair = pair_of(key);
     change_sides(&pair);
 }
 

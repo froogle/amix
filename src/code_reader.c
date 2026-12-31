@@ -97,7 +97,7 @@ Part part_at(Reader *reader, long pos)
     const Text *t = &reader->doc->text;
     go_to(reader, pos);
     int c = text_at(t, pos);
-    if (c < 0 || c == '\n' || c == '\r')
+    if (c < 0 || c == '\n' || c == '\r' || highlight_was_stopped())
         return CODE_TEXT;
     bool may_be_less_than = c == '<' || c == '>';
     if (reader->only_code && !may_be_less_than)

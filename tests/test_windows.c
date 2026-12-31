@@ -261,6 +261,10 @@ static void jumping_back(void)
     check_keys("#[a|]#\nb\nc\nd", "2G4G<C-o><C-o>2<C-i>", "a\nb\nc\n#[d|]#");
     // A jump from the middle forgets those that were after it.
     check_keys("#[a|]#\nb\nc\nd", "2G4G<C-o>gg<C-i>", "#[a|]#\nb\nc\nd");
+    // The same place isn't kept twice, and the one we are at is skipped.
+    check_keys("#[a|]#\nb\nc\nd", "2G<C-s><C-s>4G<C-o><C-o>", "#[a|]#\nb\nc\nd");
+    check_keys("#[a|]#\nb\nc\nd", "2G<C-s><C-o>", "#[a|]#\nb\nc\nd");
+    check_keys("#[a|]#\nb\nc\nd", "2G4G<C-o><C-w>v<C-i>", "a\nb\nc\n#[d|]#");
     check_keys("#[a|]#\nb\nc\nd", "/d<ret><C-o>", "#[a|]#\nb\nc\nd");
     // Several selections come back, and they move with the text.
     check_keys("#[a|]#\nb\nc", "C<C-s>,geggOx<esc>3<C-o>", "x\n#(a|)#\n#[b|]#\nc");
@@ -273,10 +277,23 @@ static void jumping_back(void)
         press("<C-o>");
     check(ed.view->split->jumps.count == MAX_JUMPS && ed.view->split->jumps.at == 0);
     close_editor();
+    open_marked("#[1|]#\n2\n3\n4\n5");
+    for (int i = 0; i < 40; i++)
+        press(i % 2 ? "2G" : "3G");
+    press("4G5G2<C-o>");
+    check_text(marked_text(), "1\n#[2|]#\n3\n4\n5");
+    close_editor();
 }
 
 static void jumping_to_another_buffer(void)
 {
+    open_marked("#[a|]#");
+    add_document("b", 1);
+    press("gn<C-o>");
+    check_text(marked_text(), "#[a|]#");
+    press("ob<esc>gg2G<C-w>nv<C-o>");
+    check_text(marked_text(), "#[|]#");
+    close_editor();
     open_marked("a\n#[b|]#");
     add_document("two\nlines", 9);
     editor_resize(80, 25);

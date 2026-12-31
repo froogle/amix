@@ -275,7 +275,7 @@ void goto_file_start(void)
 
 void goto_last_change(void)
 {
-    long pos = ed.view->doc->last_change;
+    long pos = document_last_change(ed.view->doc);
     if (pos >= 0)
         put_every_cursor(pos, is_extending());
 }

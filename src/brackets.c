@@ -120,7 +120,34 @@ long matching_bracket(Document *doc, long pos, bool from_inside)
     if (part == CODE_BRACKET)
         return match_in_code(&reader, pos);
     close = from_inside ? closing_bracket_after(&reader, pos) : -1;
-    return close >= 0 ? close : match_in_plain_text(t, pos);
+    return close >= 0 || highlight_was_stopped() ? close : match_in_plain_text(t, pos);
+}
+
+long end_of_index_after(Document *doc, long pos)
+{
+    const Text *t = &doc->text;
+    if (!is_program(doc) || doc->language == &language_cpp)
+        return -1;
+    Reader reader = reader_at(doc, pos);
+    if (char_kind(text_at(t, pos)) != CHAR_WORD || part_at(&reader, pos) != CODE_TEXT || is_keyword_at(&reader, pos))
+        return -1;
+    for (;;) {
+        pos = next_code(&reader, word_end(t, pos), text_len(t));
+        int c = text_at(t, pos);
+        if (c == '[')
+            return match_in_code(&reader, pos);
+        if (c == '(')
+            pos = match_in_code(&reader, pos);
+        else if (c == '-' && text_at(t, pos + 1) == '>')
+            pos++;
+        else if (c != '.')
+            return -1;
+        if (pos < 0)
+            return -1;
+        pos = c == '(' ? pos + 1 : next_code(&reader, pos + 1, text_len(t));
+        if (pos < 0)
+            return -1;
+    }
 }
 
 // Goes from pos up or down to the nth of these that has no partner on the way,

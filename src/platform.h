@@ -51,4 +51,7 @@ bool platform_delete(const char *path);
 // Give `to` the protection bits and comment of `from`.
 bool platform_copy_details(const char *from, const char *to);
 
+// Whether Esc was pressed and is waiting to be read. Long work stops then.
+bool platform_escape_is_waiting(void);
+
 #endif

@@ -304,16 +304,16 @@ static void normal_key(int key)
 {
     const Keymap *start = ed.sticky_menu ? ed.sticky_menu : &normal_keys;
     const Keymap *map = ed.menu ? ed.menu : start;
-    if (!ed.menu && take_digit(key))
+    // A menu may have keys that are digits, but most don't: g3g is 3gg.
+    if (!find_binding(map, key) && take_digit(key))
         return;
     ed.menu = NULL;
     key_write(&ed.pending, key);
     const Binding *binding = find_binding(map, key);
-    if (key == KEY_ESC && map == ed.sticky_menu)
+    if (key == KEY_ESC && map == start) {
         ed.sticky_menu = NULL;
-    else if (key == KEY_ESC && map == &normal_keys)
         exit_select_mode();
-    else if (binding && binding->menu && binding->menu->is_sticky)
+    } else if (binding && binding->menu && binding->menu->is_sticky)
         ed.sticky_menu = binding->menu;
     else if (binding && binding->menu)
         ed.menu = binding->menu;
@@ -336,6 +336,7 @@ bool editor_takes_alt(int letter)
 void editor_key(int key)
 {
     buf_clear(&ed.status);
+    highlight_go_on();
     if (ed.macro_register && ed.replay_depth == 0)
         key_write(&ed.macro_keys, key);
     if (ed.on_key) {

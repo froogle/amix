@@ -15,6 +15,7 @@ long platform_fail_at;
 long platform_fail_count = 1;
 bool platform_read_fails;
 bool platform_clipboard_fails;
+bool platform_escape_waits;
 const char *platform_settings_are_in = "build/files/";
 static bool last_was_made_to_fail;
 
@@ -39,6 +40,11 @@ static bool made_to_fail(void)
 const char *platform_problem(void)
 {
     return last_was_made_to_fail ? "made to fail" : real_platform_problem();
+}
+
+bool platform_escape_is_waiting(void)
+{
+    return platform_escape_waits;
 }
 
 const char *platform_settings_folder(void)

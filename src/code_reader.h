@@ -34,6 +34,7 @@ typedef struct {
     const unsigned char *styles; // only when they were needed
 } Reader;
 
+// Once Esc has stopped the reading, everything is CODE_TEXT.
 Reader reader_at(Document *doc, long pos);
 Part part_at(Reader *reader, long pos);
 

@@ -27,8 +27,11 @@ void highlight_restart(struct Document *doc);
 bool highlight_is_done(struct Document *doc);
 // Work on lines that aren't done yet, until about this many bytes are.
 void highlight_work(struct Document *doc, long bytes);
-// Work on lines until this one is done, however long that takes.
+// Work on lines until this one is done, however long that takes. But Esc stops
+// it: then it does nothing more until highlight_go_on.
 void highlight_reach(struct Document *doc, long line);
+bool highlight_was_stopped(void);
+void highlight_go_on(void);
 // False when it isn't known, as when there are no colours.
 bool highlight_line_start(struct Document *doc, long line, LineStart *start);
 // The style of each byte of a line, or NULL when it is plain. They stay good

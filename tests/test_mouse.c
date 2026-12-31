@@ -142,6 +142,20 @@ static void in_another_split(void)
     close_editor();
 }
 
+static void while_brackets_are_being_replaced(void)
+{
+    open_marked("a (b #[c|]# d)");
+    add_document("x\n", 2);
+    editor_resize(81, 25);
+    press("<C-w>vgn<C-w>wmr(");
+    View *left = ed.view;
+    editor_press(50, 0, false);
+    check(ed.view == left);
+    press("[");
+    check_text(marked_text(), "a [b #[c|]# d]");
+    close_editor();
+}
+
 static void the_wheel(void)
 {
     open_marked(numbers);
@@ -216,6 +230,7 @@ void tests(void)
     typing_where_the_mouse_went();
     with_line_numbers_and_wrapping();
     in_another_split();
+    while_brackets_are_being_replaced();
     the_wheel();
     the_clipboard();
     a_clipboard_out_of_reach();

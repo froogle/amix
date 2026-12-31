@@ -8,6 +8,7 @@
 
 #include "../app.h"
 #include "../pens.h"
+#include "../platform.h"
 #include "../screen.h"
 
 // A wide Workbench keeps some of its own room.
@@ -164,6 +165,20 @@ static void choose_font(void)
         opened_font = OpenFont(&topaz);
         font = opened_font ? opened_font : font;
     }
+}
+
+#define ESCAPE_CODE 0x45 // of the key itself, whatever the keymap
+
+bool platform_escape_is_waiting(void)
+{
+    bool found = false;
+    Forbid();
+    for (struct Node *node = window->UserPort->mp_MsgList.lh_Head; node->ln_Succ && !found; node = node->ln_Succ) {
+        const struct IntuiMessage *message = (const struct IntuiMessage *)node;
+        found = message->Class == IDCMP_RAWKEY && message->Code == ESCAPE_CODE;
+    }
+    Permit();
+    return found;
 }
 
 struct Window *window_get(void)
