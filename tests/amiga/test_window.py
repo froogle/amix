@@ -13,6 +13,7 @@ import emulator
 BUILD = emulator.ROOT / "build/amiga"
 SAMPLE = '#include <stdio.h>\n\nint main(void)\n{\n\tputs("hello");\n}\n'
 MANY_LINES = "".join(f"static int number_{i}(int value) {{ return value * {i} + 17; }} // line\n" for i in range(400))
+CODE = (emulator.ROOT / "src/document.c").read_text()
 ALL = list(emulator.MACHINES)
 SLOW = ["a1200-3.1", "a600-3.1"]
 CLIPBOARD = "assign DEVS DF1:Devs\nassign CLIPS RAM:\n"
@@ -199,6 +200,28 @@ def speed(out):
     assert fifty < one * 50 / 3, out.times
 
 
+@case("""start SYS:amix SYS:code.c
+picture colours
+keys gei/*<esc>
+show
+keys ggi"
+time 5 x
+time 5 <ret>
+keys <esc>
+show""", SLOW)
+def typing_in_a_program(out):
+    slow = "a600" in out.machine
+    assert max(out.times) <= (400 if slow else 150), out.times
+
+
+# The /* changes the colours of every line, which takes seconds.
+@case("""start SYS:amix SYS:many.c
+busy i/*<esc>""", SLOW)
+def keys_while_colouring(out):
+    assert "then busy" in out.text, out.text
+    assert out.times[0] <= (400 if "a600" in out.machine else 150), out.times
+
+
 @case("""start SYS:amix SYS:big.c SYS:a.c
 show
 keys gn
@@ -247,7 +270,7 @@ def run_case(job):
     machine, check, commands, options = job
     folder = BUILD / "window-tests"
     folder.mkdir(exist_ok=True)
-    texts = {"cmds": commands + "\n", "a.c": SAMPLE, "many.c": MANY_LINES, "big.c": MANY_LINES * 25}
+    texts = {"cmds": commands + "\n", "a.c": SAMPLE, "many.c": MANY_LINES, "code.c": CODE, "big.c": MANY_LINES * 25}
     files = {"amix": BUILD / "amix", "drive": BUILD / "tests/drive"}
     for name, text in texts.items():
         if name == "big.c" and "big.c" not in commands:

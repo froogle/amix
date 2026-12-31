@@ -6,6 +6,7 @@
 //   start <command line>              run it and wait for its window
 //   keys <keys, as Helix writes them> all at once, then wait until amix rests
 //   time <n> <keys>                   the same n times, and say how long each took
+//   busy <keys>                       those, then j without waiting, and say how long until amix takes it
 //   click <x> <y> [alt]               in characters; drag <x> <y> <x> <y>
 //   wheel <x> <y> up|down             with the pointer there
 //   close                             click on the close gadget
@@ -305,6 +306,25 @@ static void time_keys(int times, const char *keys)
     printf("time %ld ms for %s\n", (ticks() - start) * 20 / times, keys);
 }
 
+static void wait_until_taken(void)
+{
+    struct List *waiting = &find_window()->UserPort->mp_MsgList;
+    for (int i = 0; i < 1500 && !IsListEmpty(waiting); i++)
+        Delay(1);
+}
+
+static void time_while_busy(const char *keys)
+{
+    press_at_once(keys);
+    wait_until_taken();
+    Delay(25); // to draw them
+    long start = ticks();
+    press_at_once("j");
+    wait_until_taken();
+    long taken = (ticks() - start) * 20;
+    printf("time %ld ms until taken, then %s\n", taken, is_resting() ? "resting" : "busy");
+}
+
 static long pens_in_use(void)
 {
     struct Screen *screen = LockPubScreen(NULL);
@@ -415,6 +435,8 @@ static void run(const char *command, const char *rest)
         press_at_once(rest);
     } else if (strcmp(command, "time") == 0) {
         time_keys(atoi(rest), strchr(rest, ' ') + 1);
+    } else if (strcmp(command, "busy") == 0) {
+        time_while_busy(rest);
     } else if (strcmp(command, "click") == 0 && sscanf(rest, "%d %d %19s", &a, &b, word) >= 2) {
         click(a, b, word[0] ? IEQUALIFIER_LALT : 0);
     } else if (strcmp(command, "drag") == 0 && sscanf(rest, "%d %d %d %d", &a, &b, &c, &d) == 4) {

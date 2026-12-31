@@ -5,9 +5,6 @@
 #include "editor.h"
 #include "theme.h"
 
-// A whole cell, for comparing and clearing in one go.
-typedef unsigned int __attribute__((may_alias)) WholeCell;
-
 static bool same_cell(const Cell *a, const Cell *b)
 {
     return *(const WholeCell *)a == *(const WholeCell *)b;
@@ -24,11 +21,13 @@ static Cell *cell_at(const Grid *grid, int x, int y)
 
 #define MAX_ROWS 256
 
+// Every fourth cell is enough: this only finds how far to scroll, and what is
+// still wrong afterwards gets drawn.
 static unsigned int hash_row(const Grid *grid, Area area, int y)
 {
     const WholeCell *cell = (const WholeCell *)cell_at(grid, area.x, y);
     unsigned int hash = 0;
-    for (int i = 0; i < area.width; i++)
+    for (int i = 0; i < area.width; i += 4)
         hash = (hash << 5 | hash >> 27) ^ cell[i];
     return hash;
 }

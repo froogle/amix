@@ -184,9 +184,54 @@ static long __attribute__((noinline)) draw_letters(Cell *to, long hidden, const 
     return i;
 }
 
+// How a blank looks in each style of a program's text, with nothing selected.
+// Only those that are needed are worked out, once for each drawing.
+static Cell looks[STYLE_COUNT];
+static bool is_look_known[STYLE_COUNT];
+
+static WholeCell look_of(int style)
+{
+    if (!is_look_known[style]) {
+        looks[style] = cell_of(' ', styled(style));
+        is_look_known[style] = true;
+    }
+    return *(const WholeCell *)&looks[style];
+}
+
+// As draw_letters, with the colours of a program. A blank looks as what is
+// before it, unless that is underlined, so that fewer pieces need drawing.
+static long __attribute__((noinline)) draw_code(Cell *to, long hidden, const unsigned char *letters, long len, const unsigned char *styles)
+{
+    int style = -1;
+    bool blanks_differ = true;
+    WholeCell look = 0;
+    long i = 0;
+    for (; i < len && letters[i] != '\t'; i++) {
+        unsigned char c = letters[i];
+        if (styles[i] != style && (c != ' ' || blanks_differ)) {
+            style = styles[i];
+            look = look_of(style);
+            blanks_differ = looks[style].mods & UNDERLINED;
+        }
+        if (i < hidden)
+            continue;
+        *(WholeCell *)&to[i] = look;
+        to[i].c = is_unprintable(c) ? UNPRINTABLE : c;
+    }
+    return i;
+}
+
+static long count_alike(const unsigned char *styles, long len)
+{
+    long i = 1;
+    while (i < len && styles[i] == styles[0])
+        i++;
+    return i;
+}
+
 // Draws whole stretches that look the same, as working that out for each
-// character is slow on a 68000.
-static void draw_row(Grid *grid, const View *view, const Row *row, int y, Marks *marks)
+// character is slow on a 68000. `styles` has those of the line, or is NULL.
+static void draw_row(Grid *grid, const View *view, const Row *row, int y, Marks *marks, const unsigned char *styles)
 {
     const Text *t = &view->doc->text;
     if (y >= grid->height)
@@ -205,11 +250,13 @@ static void draw_row(Grid *grid, const View *view, const Row *row, int y, Marks 
         to = first;
     }
     int tab_width = is_long ? 1 : view->doc->tab_width;
+    long line_start = text_line_start(t, row->line);
     while (pos < row->end && to < last) {
         Mark mark = mark_at(marks, pos);
-        Cell cell = cell_of(' ', marked_style(marks, mark, plain()));
+        Style style = styles ? styled(styles[pos - line_start]) : plain();
+        Cell cell = cell_of(' ', marked_style(marks, mark, style));
         // On a tab, the cursor is only the first column of it.
-        Cell rest_of_tab = mark == CURSOR ? cell_of(' ', marked_style(marks, SELECTED, plain())) : cell;
+        Cell rest_of_tab = mark == CURSOR ? cell_of(' ', marked_style(marks, SELECTED, style)) : cell;
         long len;
         const unsigned char *run = (const unsigned char *)text_run(t, pos, &len);
         long until = marks->until < row->end ? marks->until : row->end;
@@ -217,7 +264,10 @@ static void draw_row(Grid *grid, const View *view, const Row *row, int y, Marks 
             len = until - pos;
         if (len > last - to)
             len = last - to;
-        long letters = draw_letters(to, first - to, run, len, cell);
+        bool is_code = styles && mark == UNMARKED;
+        if (styles && !is_code)
+            len = count_alike(styles + (pos - line_start), len);
+        long letters = is_code ? draw_code(to, first - to, run, len, styles + (pos - line_start)) : draw_letters(to, first - to, run, len, cell);
         to += letters;
         pos += letters;
         if (letters == len)
@@ -268,19 +318,28 @@ static void draw_line_number(Grid *grid, const View *view, long line, int y, lon
         put(grid, x--, y, '0' + number % 10, style);
 }
 
+// At most this much is done to have the colours right at once. When that isn't
+// enough, they follow when no key is waiting.
+#define COLOURED_AT_ONCE 1000
+
 static void draw_text(Grid *grid, const View *view)
 {
     const Text *t = &view->doc->text;
+    if (text_first_stale(&view->doc->text) <= last_line_shown(view))
+        highlight_work(view->doc, COLOURED_AT_ONCE);
     Layout layout = view_layout(view);
     Row row = row_at(t, layout, view->top);
     Marks marks = marks_from(view, row.start);
     long cursor_line = text_line_of(t, range_cursor(t, selection_primary(&view->selection)));
+    const unsigned char *styles = NULL;
     bool more = true;
     for (int i = 0; i < view->height && more; i++) {
-        bool needs_number = i == 0 || row.start == text_line_start(t, row.line);
-        if (gutter_width(view) > 0 && needs_number)
+        bool is_first = i == 0 || row.start == text_line_start(t, row.line);
+        if (is_first)
+            styles = highlight_line(view->doc, row.line);
+        if (gutter_width(view) > 0 && is_first)
             draw_line_number(grid, view, row.line, view->y + i, cursor_line);
-        draw_row(grid, view, &row, view->y + i, &marks);
+        draw_row(grid, view, &row, view->y + i, &marks, styles);
         more = row_down(t, layout, &row);
     }
 }
@@ -339,6 +398,7 @@ static void draw_message_row(Grid *grid)
 
 void render(Grid *grid)
 {
+    memset(is_look_known, 0, sizeof is_look_known);
     for (int y = 0; y < grid->height; y++)
         fill(grid, 0, y, grid->width, plain());
     for (Split *split = first_split(); split; split = next_split(split)) {

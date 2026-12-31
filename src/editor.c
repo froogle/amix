@@ -328,3 +328,41 @@ void editor_key(int key)
         document_commit(ed.view);
     scroll_to_cursor(ed.view);
 }
+
+// ---- Work that can wait
+
+#define BYTES_AT_ONCE 250
+
+long last_line_shown(const View *view)
+{
+    return text_line_of(&view->doc->text, view->top) + view->height;
+}
+
+// A shown view whose text has lines without colours, or NULL.
+static View *view_to_colour(void)
+{
+    for (Split *split = first_split(); split; split = next_split(split))
+        if (!highlight_is_done(split->view->doc))
+            return split->view;
+    return NULL;
+}
+
+bool editor_has_work(void)
+{
+    return view_to_colour() != NULL;
+}
+
+bool editor_work(void)
+{
+    View *view = view_to_colour();
+    if (!view)
+        return false;
+    Document *doc = view->doc;
+    long first = text_first_stale(&doc->text);
+    highlight_work(doc, BYTES_AT_ONCE);
+    long next = text_first_stale(&doc->text);
+    for (view = doc->views; view; view = view->next_on_doc)
+        if (first <= last_line_shown(view) && (next > last_line_shown(view) || highlight_is_done(doc)))
+            return true;
+    return false;
+}

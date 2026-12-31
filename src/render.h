@@ -12,6 +12,9 @@ typedef struct __attribute__((aligned(4))) {
     unsigned char mods;   // BOLD, ITALIC, UNDERLINED
 } Cell;
 
+// The same four bytes, for copying and comparing in one go.
+typedef unsigned int __attribute__((may_alias)) WholeCell;
+
 typedef struct {
     Cell *cells; // row by row
     int width, height;

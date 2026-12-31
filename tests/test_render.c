@@ -322,6 +322,76 @@ static void tiny_windows(void)
     stop();
 }
 
+// A letter for the colour of each character: k for the likes of int, s for
+// strings, c for comments and . for plain text.
+static void check_code(int y, const char *want, int line)
+{
+    static char got[200];
+    render(&grid);
+    for (int x = 0; x < (int)strlen(want); x++) {
+        Cell cell = grid.cells[y * grid.width + x];
+        got[x] = cell.fg == theme.styles[SYN_TYPE_BUILTIN].fg ? 'k'
+            : cell.fg == theme.styles[SYN_STRING].fg          ? 's'
+            : cell.fg == theme.styles[SYN_COMMENT].fg         ? 'c'
+            : cell.fg == theme.styles[UI_TEXT].fg             ? '.'
+                                                              : '?';
+        got[x + 1] = '\0';
+    }
+    check_same(got, want, __FILE__, line);
+}
+#define check_code_row(y, want) check_code((y), (want), __LINE__)
+
+static void colours_of_code(void)
+{
+    start("int\tx \"abc\"\n/* a long comment that goes round\n*/ int y", 20, 8);
+    ed.settings.line_numbers = LINE_NUMBERS_NONE;
+    ed.settings.soft_wrap = true;
+    document_set_language(ed.view->doc, &language_c);
+    render(&grid);
+    theme.styles[SYN_TYPE_BUILTIN] = (Style){40, 0, 0};
+    theme.styles[SYN_STRING] = (Style){41, 0, 0};
+    theme.styles[SYN_COMMENT] = (Style){42, 0, 0};
+    press("ll");
+    // The cursor is on the t.
+    check_code_row(0, "kk?...sssss........");
+    check_code_row(1, "cccccccccccccc");
+    check_code_row(2, "?.cccccccccccccc"); // the wrap mark comes first
+    check_code_row(3, "ccckkkk.");
+    // The selection goes over the colours without losing them.
+    use_test_colours();
+    press("ggx");
+    check_row_marks(0, "PPPPPPPPPPPC");
+    check_code_row(0, "kkk...sssss");
+    stop();
+}
+
+// Colours far down wait until no key does, and then come by themselves.
+static void colours_that_follow(void)
+{
+    Buf text = {0};
+    for (int i = 0; i < 1000; i++)
+        buf_add_string(&text, "int x;\n");
+    start(buf_string(&text), 20, 8);
+    ed.settings.line_numbers = LINE_NUMBERS_NONE;
+    document_set_language(ed.view->doc, &language_c);
+    theme.styles[SYN_TYPE_BUILTIN] = (Style){40, 0, 0};
+    render(&grid);
+    check(grid.cells[1].fg == 40);
+    check(editor_has_work());
+    check(!editor_work()); // that was further down
+    press("ge");
+    render(&grid);
+    check(grid.cells[1].fg != 40);
+    bool changed = false;
+    while (editor_has_work())
+        changed = editor_work();
+    check(changed);
+    render(&grid);
+    check(grid.cells[1].fg == 40);
+    buf_free(&text);
+    stop();
+}
+
 void tests(void)
 {
     a_whole_screen();
@@ -338,4 +408,6 @@ void tests(void)
     styles_of_each_part();
     messages_and_waiting_keys();
     tiny_windows();
+    colours_of_code();
+    colours_that_follow();
 }

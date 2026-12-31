@@ -87,6 +87,8 @@ void set_selection(Selection *next);
 void map_ranges(Range (*move)(Range r));
 // The rows a cursor may be on: `scrolloff` in from the top and bottom.
 void cursor_rows(const View *view, int *highest, int *lowest);
+// A line at or below the last one in the view.
+long last_line_shown(const View *view);
 // Put the primary cursor inside the view's rows, `scrolloff` from its edges.
 void scroll_to_cursor(View *view);
 

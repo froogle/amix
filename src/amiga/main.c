@@ -84,18 +84,22 @@ static bool handle(const struct IntuiMessage *message)
 }
 
 // Everything that is waiting is handled before the window is drawn once, so
-// that drawing never falls behind a key held down.
+// that drawing never falls behind a key held down. When nothing is, there may
+// be work left that takes a moment at a time.
 static void run_editor(void)
 {
     struct MsgPort *port = window_get()->UserPort;
+    ULONG wanted = 1UL << port->mp_SigBit | SIGBREAKF_CTRL_C;
     bool changed = true;
     while (!editor_is_closing()) {
         if (changed)
             window_draw();
-        ULONG signals = Wait(1UL << port->mp_SigBit | SIGBREAKF_CTRL_C);
-        changed = signals & SIGBREAKF_CTRL_C;
-        if (changed)
+        ULONG signals = editor_has_work() ? SetSignal(0, wanted) & wanted : Wait(wanted);
+        changed = signals == 0 && editor_work();
+        if (signals & SIGBREAKF_CTRL_C) {
             editor_close();
+            changed = true;
+        }
         struct IntuiMessage *message;
         while (!editor_is_closing() && (message = (struct IntuiMessage *)GetMsg(port))) {
             changed |= handle(message);

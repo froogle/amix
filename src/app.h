@@ -21,6 +21,12 @@ void editor_key(int key);
 // whatever the user's keymap has there.
 bool editor_takes_alt(int letter);
 
+// Work that can wait until no key does, such as the colours of lines further
+// down. One call takes a moment, and says whether the window may look
+// different now.
+bool editor_has_work(void);
+bool editor_work(void);
+
 // The mouse, in characters from the top left of the window. Pressing the left
 // button moves the cursor there, or adds one; moving it then selects. A drag
 // says false when it changed nothing.
