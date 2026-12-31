@@ -1,7 +1,9 @@
 # make test T=... build and run the given host tests
+# make lha        dist/amix.lha, to install on an Amiga
 # make check      everything: the tests on this machine, and on emulated Amigas
-#                 (needs fs-uae, xvfb-run, ffmpeg, Kickstart ROMs and a Workbench
-#                 disk: see tests/amiga/emulator.py). Faster with -j16.
+#                 (needs fs-uae, xvfb-run, ffmpeg, Kickstart ROMs, Workbench disks
+#                 and LhA for the Amiga: see tests/amiga/emulator.py
+#                 and test_install.py). Faster with -j16.
 
 CC_HOST  = gcc
 CC_AMIGA = m68k-amigaos-gcc
@@ -21,7 +23,7 @@ test_binaries = $(patsubst tests/%.c,build/host/%,$(1))
 # make compare    play random keys in amix and in the real Helix, and compare
 # make compare-colours FILES="a.c b.cpp"    colour these in both, and compare
 
-.PHONY: test check host-tests amiga-tests window-tests compare compare-colours clean
+.PHONY: test check lha host-tests amiga-tests window-tests install-tests compare compare-colours clean
 .SECONDARY:
 
 test: $(call test_binaries,$(T))
@@ -30,7 +32,9 @@ test: $(call test_binaries,$(T))
 host-tests: $(call test_binaries,$(TESTS))
 	@for t in $^; do $$t || exit 1; done
 
+# The last ones by themselves, as too many emulators at once are too slow.
 check: host-tests amiga-tests window-tests
+	$(MAKE) install-tests
 
 # The themes that amix has in itself, as strings of C.
 build/themes.h: $(wildcard themes/*.toml)
@@ -116,6 +120,19 @@ amiga-tests: $(AMIGA_TESTS) build/amiga/tests/prepare build/amiga/tests/helper
 
 window-tests: build/amiga/amix build/amiga/tests/drive build/amiga/tests/helper
 	python3 tests/amiga/test_window.py
+
+lha: dist/amix.lha
+
+# Everything in one drawer. The old header is the one that every LhA reads.
+dist/amix.lha: build/amiga/amix $(wildcard package/*)
+	@mkdir -p $(@D)
+	rm -rf build/amix $@
+	mkdir build/amix
+	cp $^ build/amix
+	cd build && lha a0gq2 ../$@ amix
+
+install-tests: dist/amix.lha build/amiga/tests/drive build/amiga/tests/prepare
+	python3 tests/amiga/test_install.py
 
 # Not part of check: needs Helix itself on this machine.
 compare: build/host/play

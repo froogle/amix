@@ -14,13 +14,17 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNS = ROOT / "build/amiga/run"
 ROMS = Path.home() / "data/emulators/bios"
 
-WORKBENCH = os.environ.get("AMIX_WORKBENCH", Path.home() / "data/emulators/Amiga/AmigaOS32/OS32ADF/Workbench3.2.adf")
+AMIGA = Path.home() / "data/emulators/Amiga"
+WORKBENCH = os.environ.get("AMIX_WORKBENCH", AMIGA / "AmigaOS32/OS32ADF/Workbench3.2.adf")
+WORKBENCH_31 = os.environ.get("AMIX_WORKBENCH_31", AMIGA / "System Disks/amiga-os-310-workbench.adf")
 
 MACHINES = {
     "a1200-3.1": ("A1200", os.environ.get("AMIX_ROM_31", ROMS / "kick40068.A1200")),
     "a1200-3.2": ("A1200", os.environ.get("AMIX_ROM_32", Path.home() / "Documents/FS-UAE/Kickstarts/kicka1200.rom")),
     "a600-3.1": ("A600", os.environ.get("AMIX_ROM_A600", ROMS / "kick40063.A600")),
 }
+# amix doesn't run on this one, and says so.
+TOO_OLD = {"a600-2.05": ("A600", os.environ.get("AMIX_ROM_205", ROMS / "Kickstart v2.05 r37.350 (1992)(Commodore)(A600HD)[!].rom"))}
 
 # Windows of the emulator open on a screen of their own that nobody sees.
 FS_UAE = """
@@ -48,7 +52,7 @@ def run(machine, name, files, script, seconds=60, options="", workbench=False):
     """Boot with `files` ({name on the Amiga: file here}) on the hard drive,
     run the AmigaDOS script, and return the folder that was the hard drive.
     None when it didn't get to the end in time."""
-    model, rom = MACHINES[machine]
+    model, rom = (MACHINES | TOO_OLD)[machine]
     folder = RUNS / f"{name}-{machine}"
     shutil.rmtree(folder, ignore_errors=True)
     drive = folder / "hd"
@@ -61,7 +65,7 @@ def run(machine, name, files, script, seconds=60, options="", workbench=False):
     (folder / "blank.adf").write_bytes(bytes(880 * 1024))
     if workbench:
         # A copy, in the second drive, for what isn't in the ROM.
-        shutil.copyfile(WORKBENCH, folder / "workbench.adf")
+        shutil.copyfile(WORKBENCH if machine.endswith("3.2") else WORKBENCH_31, folder / "workbench.adf")
         options += " --floppy_drive_1=workbench.adf"
     lines = "FailAt 1000\nStack 65536\n" + script + "\necho >SYS:done.txt done\n"
     (drive / "S/startup-sequence").write_text(lines, "latin-1")
