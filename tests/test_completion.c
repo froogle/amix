@@ -251,8 +251,18 @@ static void little_memory(void)
         }
 }
 
+// Must come first: nothing has been completed yet.
+static void before_any_command(void)
+{
+    start();
+    press("i one<esc>/o<ret>");
+    check(!prompt.is_open);
+    stop();
+}
+
 void tests(void)
 {
+    before_any_command();
     names_of_commands();
     names_of_files();
     entering();

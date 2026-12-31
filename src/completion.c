@@ -24,7 +24,8 @@ typedef struct {
 static enum { OFF, WANTED, LOOKING, FOUND } phase;
 static Choice *choices;                   // room for MOST_CHOICES
 static unsigned char order[MOST_CHOICES]; // of choices, the best first
-static int count, chosen;
+static int count;
+static int chosen = -1; // none
 static bool is_for_name;       // of the command, not one of its words
 static WordKind kind;
 static Buf before;             // the line up to what is being completed
