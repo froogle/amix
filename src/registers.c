@@ -114,6 +114,20 @@ bool register_set(int name, Values *values)
     return true;
 }
 
+#define MOST_PUSHED 50
+
+bool register_push(int name, const char *text, long len)
+{
+    const Values *old = register_get(name);
+    Values all = {0};
+    values_add(&all, text, len);
+    for (long i = 0; i < values_count(old) && i < MOST_PUSHED - 1; i++) {
+        const char *value = values_get(old, i, &len);
+        values_add(&all, value, len);
+    }
+    return register_set(name, &all);
+}
+
 const Values *register_get(int name)
 {
     Values *values = &registers[name & 255];

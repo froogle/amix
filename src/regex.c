@@ -49,13 +49,14 @@ struct Regex {
     bool is_plain; // characters one after another and nothing else
     bool can_skip; // a match can only start with one of...
     bool starts[256];
-    Ways now, next;
+    Ways ways[2];
+    Ways *now, *next; // those two, changing places at every character
     unsigned short *to_visit;
 };
 
 // ---- Sets of characters
 
-static bool set_has(const Set *set, int c)
+static inline bool set_has(const Set *set, int c)
 {
     static const unsigned char masks[8] = {1, 2, 4, 8, 16, 32, 64, 128};
     return set->bits[c >> 3] & masks[c & 7];
@@ -610,42 +611,65 @@ static bool holds(Check check, const Place *place)
     return false;
 }
 
-static void forget_ways(Ways *ways)
+static inline void forget_ways(Ways *ways)
 {
     ways->count = 0;
     ways->round++;
 }
 
-// Add this step, or the ones it leads to without taking a character. Without a
-// place, every check holds.
-static void add_way(Regex *r, Ways *ways, int step, long start, const Place *place)
+static inline bool is_way(const Step *step)
+{
+    return step->kind == STEP_CHAR || step->kind == STEP_SET || step->kind == STEP_MATCH;
+}
+
+static inline void put_way(Ways *ways, int step, long start)
+{
+    ways->seen[step] = ways->round;
+    ways->step[ways->count] = step;
+    ways->start[ways->count++] = start;
+}
+
+// Add the ones this step leads to without taking a character. Without a place,
+// every check holds.
+static void __attribute__((noinline)) follow_steps(Regex *r, Ways *ways, int step, long start, const Place *place)
 {
     int waiting = 0;
     r->to_visit[waiting++] = step;
     while (waiting > 0) {
         step = r->to_visit[--waiting];
         while (ways->seen[step] != ways->round) {
-            ways->seen[step] = ways->round;
             const Step *s = &r->steps[step];
+            if (is_way(s)) {
+                put_way(ways, step, start);
+                break;
+            }
+            ways->seen[step] = ways->round;
             if (s->kind == STEP_EITHER) {
                 r->to_visit[waiting++] = step + s->or_to;
                 step += s->to;
             } else if (s->kind == STEP_JUMP) {
                 step += s->to;
-            } else if (s->kind == STEP_CHECK) {
+            } else {
                 if (place && !holds(s->a, place))
                     break;
                 step++;
-            } else {
-                ways->step[ways->count] = step;
-                ways->start[ways->count++] = start;
-                break;
             }
         }
     }
 }
 
-static bool takes(const Regex *r, const Step *step, int c)
+// Most steps lead nowhere but to themselves, so those take no detour.
+static inline void add_way(Regex *r, Ways *ways, int step, long start, const Place *place)
+{
+    if (ways->seen[step] == ways->round)
+        return;
+    if (is_way(&r->steps[step]))
+        put_way(ways, step, start);
+    else
+        follow_steps(r, ways, step, start, place);
+}
+
+static inline bool takes(const Regex *r, const Step *step, int c)
 {
     if (step->kind == STEP_CHAR)
         return c == step->a || c == step->b;
@@ -700,41 +724,70 @@ static SearchState find_plain(RegexSearch *s, long *budget)
     return SEARCH_GOING_ON;
 }
 
+// The bytes around a place, so that not every one has to be looked up.
+typedef struct {
+    const Text *text;
+    const unsigned char *bytes;
+    long from, to;
+} Nearby;
+
+static inline int byte_at(Nearby *near, long pos)
+{
+    if (pos >= near->from && pos < near->to)
+        return near->bytes[pos - near->from];
+    if (pos < 0 || pos >= text_len(near->text))
+        return -1;
+    long len;
+    near->bytes = (const unsigned char *)text_run(near->text, pos, &len);
+    near->from = pos;
+    near->to = pos + len;
+    return near->bytes[0];
+}
+
+// The loops here run for every character, so they are written for speed.
 static SearchState find_any(RegexSearch *s, long *budget)
 {
     Regex *r = s->regex;
-    Place place = {s->text, s->pos, text_at(s->text, s->pos - 1), text_at(s->text, s->pos)};
+    Nearby near = {.text = s->text};
+    int before = byte_at(&near, s->pos - 1), here = byte_at(&near, s->pos);
     while (*budget > 0) {
-        if (r->now.count == 0 && !s->matched && r->can_skip) {
+        Ways *now = r->now, *next = r->next;
+        if (now->count == 0 && !s->matched && r->can_skip) {
             skip_to_start(s, budget);
             if (s->pos == s->to)
                 return SEARCH_ENDED;
-            place = (Place){s->text, s->pos, text_at(s->text, s->pos - 1), text_at(s->text, s->pos)};
+            before = byte_at(&near, s->pos - 1);
+            here = byte_at(&near, s->pos);
         }
-        if (!s->matched)
-            add_way(r, &r->now, 0, s->pos, &place);
-        int c = s->pos < s->to ? place.after : -1;
-        place = (Place){s->text, s->pos + 1, place.after, text_at(s->text, s->pos + 1)};
-        forget_ways(&r->next);
-        for (int i = 0; i < r->now.count; i++) {
-            int step = r->now.step[i];
+        long pos = s->pos;
+        int c = pos < s->to ? here : -1;
+        bool can_start = !r->can_skip || (c >= 0 && r->starts[c]);
+        if (!s->matched && can_start) {
+            Place place = {s->text, pos, before, here};
+            add_way(r, now, 0, pos, &place);
+        }
+        Place place = {s->text, pos + 1, here, byte_at(&near, pos + 1)};
+        forget_ways(next);
+        for (int i = 0; i < now->count; i++) {
+            int step = now->step[i];
             if (r->steps[step].kind == STEP_MATCH) {
                 // Better ones may go on; those after this are worse.
                 s->matched = true;
-                s->start = r->now.start[i];
-                s->end = s->pos;
+                s->start = now->start[i];
+                s->end = pos;
                 break;
             }
             if (takes(r, &r->steps[step], c))
-                add_way(r, &r->next, step + 1, r->now.start[i], &place);
+                add_way(r, next, step + 1, now->start[i], &place);
         }
-        *budget -= r->now.count + 1;
-        Ways done = r->now;
-        r->now = r->next;
-        r->next = done;
-        if (s->matched && r->now.count == 0)
+        *budget -= now->count + 1;
+        before = here;
+        here = place.after;
+        r->now = next;
+        r->next = now;
+        if (s->matched && next->count == 0)
             return SEARCH_FOUND;
-        if (s->pos == s->to)
+        if (pos == s->to)
             return SEARCH_ENDED;
         s->pos++;
     }
@@ -757,7 +810,7 @@ SearchState regex_search_next(RegexSearch *s, long *budget)
         if (s->pos > s->to)
             return SEARCH_ENDED;
         if (!s->begun) {
-            forget_ways(&r->now);
+            forget_ways(r->now);
             s->begun = true;
             s->matched = false;
         }
@@ -806,10 +859,10 @@ static void find_starts(Regex *r)
     for (int i = 0; i < r->count - 1; i++)
         r->is_plain = r->is_plain && (r->steps[i].kind == STEP_CHAR || r->steps[i].kind == STEP_SET);
     r->can_skip = true;
-    forget_ways(&r->now);
-    add_way(r, &r->now, 0, 0, NULL);
-    for (int i = 0; i < r->now.count; i++) {
-        const Step *step = &r->steps[r->now.step[i]];
+    forget_ways(r->now);
+    add_way(r, r->now, 0, 0, NULL);
+    for (int i = 0; i < r->now->count; i++) {
+        const Step *step = &r->steps[r->now->step[i]];
         if (step->kind == STEP_MATCH)
             r->can_skip = false;
         for (int c = 0; c < 256 && step->kind != STEP_MATCH; c++)
@@ -824,6 +877,8 @@ Regex *regex_new(const char *pattern, long len, bool ignore_case, const char **p
     if (!r)
         return NULL;
     memset(r, 0, sizeof *r);
+    r->now = &r->ways[0];
+    r->next = &r->ways[1];
     Parser p = {.regex = r, .at = pattern, .end = pattern + len, .ignore_case = ignore_case};
     read_alternatives(&p);
     if (p.at < p.end)
@@ -833,7 +888,7 @@ Regex *regex_new(const char *pattern, long len, bool ignore_case, const char **p
         fail(&p, "it is too big");
     if (!p.problem) {
         r->to_visit = mem_get(r->count * sizeof *r->to_visit);
-        if (!r->to_visit || !make_ways(&r->now, r->count) || !make_ways(&r->next, r->count))
+        if (!r->to_visit || !make_ways(&r->ways[0], r->count) || !make_ways(&r->ways[1], r->count))
             fail(&p, "out of memory");
     }
     if (p.problem) {
@@ -849,8 +904,8 @@ void regex_free(Regex *regex)
 {
     if (!regex)
         return;
-    free_ways(&regex->now);
-    free_ways(&regex->next);
+    free_ways(&regex->ways[0]);
+    free_ways(&regex->ways[1]);
     mem_free(regex->to_visit);
     mem_free(regex->steps);
     mem_free(regex->sets);

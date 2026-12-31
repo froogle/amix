@@ -1,0 +1,29 @@
+// The line at the bottom where a pattern or a command is typed.
+#ifndef PROMPT_H
+#define PROMPT_H
+
+#include <stdbool.h>
+
+#include "memory.h"
+
+typedef struct {
+    bool is_open;
+    const char *label;
+    int history;       // the register that keeps what was entered
+    int history_at;    // which of those is shown; -1 when none is
+    Buf line;
+    long cursor;
+    void (*changed)(void);            // the line is another now
+    void (*closed)(bool entered);     // it is gone; `line` is still there
+} Prompt;
+
+extern Prompt prompt;
+
+void prompt_open(const char *label, int history, void (*changed)(void), void (*closed)(bool entered));
+void prompt_key(int key);
+// As Esc does. Nothing happens when it isn't open.
+void prompt_cancel(void);
+// True when Alt with this letter is one of its keys.
+bool prompt_takes_alt(int letter);
+
+#endif

@@ -729,6 +729,12 @@ void align_selections(void)
 {
     Text *t = current_text();
     const Selection *s = ranges_now();
+    for (long i = 0; i < s->count; i++) {
+        if (text_line_of(t, s->ranges[i].anchor) != text_line_of(t, s->ranges[i].head)) {
+            show_error("align cannot work with multi line selections");
+            return;
+        }
+    }
     Buf pads = {0};
     long none = 0;
     for (long i = 0; i < s->count; i++)

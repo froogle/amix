@@ -41,8 +41,11 @@ d <A-d> y yp yP p P R rx r<ret> ~ ` <A-`> J <A-J> > <lt> <C-a> <C-x> & <A-)> <A-
 u u U <A-u> <A-U> . ib<esc> a(<esc> i"<esc> Ac<esc> I{<ret>d<esc> o<esc> oe<esc> O<esc> Of<esc> 2og<esc>
 cz<esc> i<C-w><esc> i<C-u><esc> i<C-k><esc> i<del><esc> i<backspace><esc> i<ret><esc> a<ret><esc>
 Qlx<esc>Q q 2j 2k "ay "ap "bd "bP "#p ".P 2p 3R 2> 2<lt> 2u 2U iab<esc>. 2.
+/a<ret> /b|foo<ret> ?a<ret> ?\\s<ret> /^<ret> /$<ret> n N 2n v/b<ret> vn * <A-*> *n xsa<ret> %s\\w+<ret> %s^<ret> %s$<ret> %s\\n<ret>
+%sx*<ret> %S\\s<ret> xSb<ret> %sab|.<ret>K[ab]<ret> %s\\w+<ret><A-K>a<ret> /<ret> /B<ret> /ab<C-w>b<ret> /(<ret> s<ret> /xb<left><backspace><ret>
+/a<ret>/b<ret>/<up><up><ret> %s\\d<esc> /b<esc> /<C-r>"<ret>
 A(x)<esc> o{<ret>x<esc> a{<ret><esc> ox<C-r>"y<esc> iab<left>c<esc> ia<home>b<end>c<esc> i<S-tab><esc> i<C-d><esc> i<A-d><esc>""".split()
-WINDOW_KEYS = "gt gc gb 3gt 99gt 3gb 99gb <C-d> <C-u> <C-f> <C-b> 3<C-d> 2<C-f> 10j 20gg v ge 5k w x C".split()
+WINDOW_KEYS = "/9<ret> ?1<ret> n N gt gc gb 3gt 99gt 3gb 99gb <C-d> <C-u> <C-f> <C-b> 3<C-d> 2<C-f> 10j 20gg v ge 5k w x C".split()
 PIECES = ["a", "b", "ab", "abc", " ", " ", "  ", ".", "(", ")", "12", "-7", "\n", "\n", "\n\n", "\t", "foo_bar", "A.b"]
 
 
@@ -120,7 +123,7 @@ def main():
         rng = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 1)
         cases = [random_case(rng) for _ in range(int(sys.argv[1]) if len(sys.argv) > 1 else 300)]
     different = 0
-    with ThreadPoolExecutor(12) as pool:
+    with ThreadPoolExecutor(32) as pool:
         for text, keys, helix, amix in pool.map(compare, cases):
             if helix != amix:
                 different += 1

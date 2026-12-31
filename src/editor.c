@@ -7,6 +7,7 @@
 #include "buffers.h"
 #include "commands.h"
 #include "files.h"
+#include "prompt.h"
 #include "registers.h"
 #include "splits.h"
 #include "theme.h"
@@ -19,6 +20,7 @@ bool editor_init(int width, int height)
 {
     memset(&ed, 0, sizeof ed);
     ed.settings = (Settings){.soft_wrap = false, .scrolloff = 5};
+    ed.search_register = SEARCH_REGISTER;
     theme_use_default();
     platform_current_folder(&ed.folder);
     Document *scratch = add_document("", 0);
@@ -33,6 +35,8 @@ void editor_resize(int width, int height)
 
 void editor_free(void)
 {
+    prompt_cancel();
+    buf_free(&prompt.line);
     splits_free();
     while (ed.documents)
         remove_document(ed.documents);
@@ -217,7 +221,7 @@ void cursor_rows(const View *view, int *highest, int *lowest)
     *lowest = view->height - 1 - (ed.settings.scrolloff < below ? ed.settings.scrolloff : below);
 }
 
-void scroll_to_cursor(View *view)
+static void bring_in_view(View *view, bool to_center)
 {
     Text *t = &view->doc->text;
     Layout layout = view_layout(view);
@@ -229,12 +233,23 @@ void scroll_to_cursor(View *view)
 
     int distance = top.start <= row.start ? rows_between(t, layout, top, &row, lowest) : -1;
     if (distance < highest || distance > lowest) {
+        int above = to_center ? (view->height - 1) / 2 : distance < highest ? highest : lowest;
         top = row;
-        for (int i = distance < highest ? highest : lowest; i > 0 && row_up(t, layout, &top); i--) {
+        for (int i = above; i > 0 && row_up(t, layout, &top); i--) {
         }
     }
     view->top = top.start;
     scroll_across(view, &row, cursor);
+}
+
+void scroll_to_cursor(View *view)
+{
+    bring_in_view(view, false);
+}
+
+void scroll_to_found(View *view)
+{
+    bring_in_view(view, true);
 }
 
 // ---- Keys
@@ -301,6 +316,8 @@ bool editor_takes_alt(int letter)
 {
     if (ed.on_key)
         return false;
+    if (prompt.is_open)
+        return prompt_takes_alt(letter);
     return ed.mode != MODE_INSERT || letter == 'd';
 }
 
@@ -318,6 +335,8 @@ void editor_key(int key)
             on_key(key);
         if (on_key != use_register || key == KEY_ESC)
             end_command();
+    } else if (prompt.is_open) {
+        prompt_key(key);
     } else if (ed.mode == MODE_INSERT) {
         insert_key(key);
     } else {
@@ -350,11 +369,13 @@ static View *view_to_colour(void)
 
 bool editor_has_work(void)
 {
-    return view_to_colour() != NULL;
+    return pattern_has_work() || view_to_colour() != NULL;
 }
 
 bool editor_work(void)
 {
+    if (pattern_has_work())
+        return pattern_work();
     View *view = view_to_colour();
     if (!view)
         return false;

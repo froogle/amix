@@ -113,6 +113,22 @@ void repeat_last_insert(void);
 void record_macro(void);
 void replay_macro(void);
 
+// ---- commands_search.c
+void search_forward(void);
+void search_backward(void);
+void search_next(void);
+void search_previous(void);
+void search_selected_words(void);
+void search_selected(void);
+void select_matches(void);
+void split_on_matches(void);
+void keep_matching_selections(void);
+void remove_matching_selections(void);
+// Showing what a pattern finds while it is being typed.
+bool pattern_has_work(void);
+// True when the window may look different now.
+bool pattern_work(void);
+
 // ---- commands_window.c
 void split_below(void);
 void split_right(void);

@@ -30,6 +30,8 @@ void values_free(Values *values);
 
 // Takes over the values. False when they are incomplete; it keeps the old ones then.
 bool register_set(int name, Values *values);
+// Puts this value before those that are there, and forgets the oldest of many.
+bool register_push(int name, const char *text, long len);
 const Values *register_get(int name);
 // What went wrong in the last of these two calls, or NULL.
 const char *register_problem(void);

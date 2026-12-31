@@ -1,9 +1,13 @@
 // What the mouse does.
 #include "commands.h"
+#include "prompt.h"
 #include "splits.h"
 
+// Nowhere while something is typed at the bottom: that may move the cursor.
 static Split *split_at(int x, int y)
 {
+    if (prompt.is_open)
+        return NULL;
     for (Split *split = first_split(); split; split = next_split(split)) {
         const View *view = split->view;
         bool inside = x >= view->x && x < view->x + view->width && y >= view->y && y < view->y + view->height;

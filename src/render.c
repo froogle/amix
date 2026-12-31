@@ -6,6 +6,7 @@
 
 #include "buffers.h"
 #include "editor.h"
+#include "prompt.h"
 #include "splits.h"
 #include "theme.h"
 
@@ -375,9 +376,25 @@ static void draw_status_line(Grid *grid, const View *view)
 
 #define PENDING_WIDTH 15
 
+static void draw_prompt(Grid *grid, int y)
+{
+    const Buf *line = &prompt.line;
+    int start = put_text(grid, 0, y, grid->width, prompt.label, plain());
+    int room = grid->width - start;
+    long first = prompt.cursor < room ? 0 : prompt.cursor - room + 1;
+    for (long i = first; i <= line->len; i++) {
+        int c = i < line->len ? (unsigned char)line->data[i] : ' ';
+        put(grid, start + i - first, y, c, i == prompt.cursor ? styled(UI_CURSOR_PRIMARY_INSERT) : plain());
+    }
+}
+
 static void draw_message_row(Grid *grid)
 {
     int y = grid->height - 1, end = grid->width;
+    if (prompt.is_open) {
+        draw_prompt(grid, y);
+        return;
+    }
     int x = put_text(grid, 0, y, end, buf_string(&ed.status), ed.status_is_error ? styled(UI_ERROR) : plain());
     if (x > end - PENDING_WIDTH)
         return;

@@ -243,6 +243,29 @@ def keys_while_colouring(out):
     assert out.times[0] <= (400 if "a600" in out.machine else 150), out.times
 
 
+@case("""start SYS:amix SYS:many.c
+keys /NUMBER_399<backspace>8
+show
+keys <esc>/number_399<backspace>8
+show
+keys <ret>*N
+time 1 /nothing<ret>
+time 1 ?[a-z]+9x<ret>
+busy /[a-z ]+(9|8)+x
+keys <esc>%s398<ret>
+show""", SLOW)
+def searching(out):
+    missed, found, selected = out.screens
+    assert missed[-1].rstrip() == "search:NUMBER_398" and missed[0].startswith("   1 static"), missed
+    assert found[-1].rstrip() == "search:number_398", found
+    assert any(row.startswith(" 399 static int number_398") for row in found), found
+    assert "1/2 sels" in selected[-2], selected
+    # The first two wait for the whole text, 30 KB.
+    slow = "a600" in out.machine
+    assert out.times[0] <= (2500 if slow else 1000) and out.times[1] <= 15000, out.times
+    assert out.times[2] <= (400 if slow else 150), out.times
+
+
 @case("""start SYS:amix SYS:big.c SYS:a.c
 show
 keys gn

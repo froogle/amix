@@ -45,6 +45,7 @@ typedef struct {
     FindChar asked_find;        // f, t, F or T waiting for its character
     FindChar last_find;         // for Alt-.
     long last_find_count;
+    int search_register;        // where n and N get their pattern
     Buf pending;                // the keys of a command that isn't complete yet
     int chosen_register;        // picked with `"` for the next command; 0 when none was
 
@@ -91,5 +92,7 @@ void cursor_rows(const View *view, int *highest, int *lowest);
 long last_line_shown(const View *view);
 // Put the primary cursor inside the view's rows, `scrolloff` from its edges.
 void scroll_to_cursor(View *view);
+// The same, but in the middle when it was outside.
+void scroll_to_found(View *view);
 
 #endif

@@ -1,6 +1,7 @@
 // Splits, and going from one buffer to another.
 #include "buffers.h"
 #include "commands.h"
+#include "prompt.h"
 #include "splits.h"
 
 void split_below(void)
@@ -117,6 +118,7 @@ static void go_to(Document *doc)
 
 void editor_close(void)
 {
+    prompt_cancel();
     int unsaved = 0;
     Document *first = NULL;
     Buf names = {0};
