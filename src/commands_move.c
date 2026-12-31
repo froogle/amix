@@ -347,7 +347,7 @@ static void follow_window(void)
     selection_tidy(&ed.view->selection, current_text());
 }
 
-static void scroll_page(int rows)
+void scroll_rows(long rows)
 {
     long top = ed.view->top;
     scroll_view(rows);
@@ -357,12 +357,12 @@ static void scroll_page(int rows)
 
 void page_up(void)
 {
-    scroll_page(-ed.view->height);
+    scroll_rows(-ed.view->height);
 }
 
 void page_down(void)
 {
-    scroll_page(ed.view->height);
+    scroll_rows(ed.view->height);
 }
 
 // Move the window and every cursor by the same number of rows.

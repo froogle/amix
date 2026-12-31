@@ -126,6 +126,20 @@ static void check_cannot_open(const char *path, const char *why, int line)
     check_that(ed.status_is_error && strstr(buf_string(&ed.status), why), "it says why", __FILE__, line);
 }
 
+static void opening_several(void)
+{
+    start();
+    put_file(FOLDER "/a", "first", 5);
+    put_file(FOLDER "/b", "second", 6);
+    char *names[] = {FOLDER "/a", FOLDER "/b", FOLDER};
+    editor_open_files(names, 2);
+    check(text_at(current_text(), 0) == 'f' && ed.view->doc->next && !ed.view->doc->next->next);
+    check_text(buf_string(&ed.status), "Loaded 2 files.");
+    editor_open_files(names + 1, 2);
+    check(ed.status_is_error && text_at(current_text(), 0) == 's');
+    editor_free();
+}
+
 static void what_cannot_be_opened(void)
 {
     start();
@@ -313,6 +327,7 @@ void tests(void)
     a_new_file();
     a_big_file();
     one_file_with_three_names();
+    opening_several();
     what_cannot_be_opened();
     crlf_files_stay_that_way();
     a_folder_is_never_replaced();

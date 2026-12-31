@@ -8,6 +8,9 @@
 #define SEARCH_REGISTER '/'
 #define COMMAND_REGISTER ':'
 #define MACRO_REGISTER '@'
+// Both are what other programs see as the clipboard.
+#define CLIPBOARD_REGISTER '+'
+#define PRIMARY_CLIPBOARD_REGISTER '*'
 #define NO_REGISTER '_' // throws away what is put in it
 
 // These can only be read.

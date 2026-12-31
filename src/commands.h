@@ -39,6 +39,8 @@ void page_up(void);
 void page_down(void);
 void half_page_up(void);
 void half_page_down(void);
+// Scroll, and move the cursor only as far as it takes to stay in view.
+void scroll_rows(long rows);
 
 // ---- commands_select.c
 void enter_select_mode(void);
@@ -67,6 +69,11 @@ void use_register(int key);
 // What a register holds. A few are worked out from the buffer when asked for.
 const Values *values_in_register(int name);
 void yank(void);
+void yank_to_clipboard(void);
+void yank_main_to_clipboard(void);
+void paste_clipboard_after(void);
+void paste_clipboard_before(void);
+void replace_with_clipboard(void);
 void delete_selection(void);
 void delete_selection_quietly(void);
 void change_selection(void);
@@ -121,8 +128,6 @@ void swap_right(void);
 void swap_above(void);
 void swap_below(void);
 void transpose(void);
-// End the program, or say what isn't saved.
-void quit_unless_unsaved(void);
 void close_window(void);
 void close_other_windows(void);
 void goto_next_buffer(void);

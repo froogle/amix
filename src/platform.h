@@ -39,6 +39,10 @@ long platform_read(PlatformFile *file, void *to, long len);
 bool platform_write(PlatformFile *file, const void *from, long len);
 bool platform_close(PlatformFile *file);
 
+// Text that every program can paste. Say false when it can't be reached.
+bool platform_clipboard_write(const char *text, long len);
+bool platform_clipboard_read(Buf *text);
+
 bool platform_rename(const char *from, const char *to);
 bool platform_delete(const char *path);
 // Give `to` the protection bits and comment of `from`.

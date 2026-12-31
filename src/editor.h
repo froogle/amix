@@ -2,8 +2,8 @@
 #ifndef EDITOR_H
 #define EDITOR_H
 
+#include "app.h"
 #include "document.h"
-#include "key.h"
 #include "motion.h"
 #include "wrap.h"
 
@@ -60,13 +60,6 @@ typedef struct {
 
 extern Editor ed;
 
-// Opens an empty buffer in a window this many characters wide and high. Says
-// false when there was no memory; editor_free is still needed then.
-bool editor_init(int width, int height);
-void editor_resize(int width, int height);
-void editor_free(void);
-void editor_key(int key);
-
 void show_status(const char *format, ...) __attribute__((format(printf, 1, 2)));
 void show_error(const char *format, ...) __attribute__((format(printf, 1, 2)));
 
@@ -86,6 +79,8 @@ long repeat_count(void);        // the typed count, or 1
 // Columns taken by line numbers and the space around them.
 int gutter_width(const View *view);
 Layout view_layout(const View *view);
+// The first column on screen of this line.
+long shown_from(const View *view, long line);
 // Replace the selection. Says so, and changes nothing, if there was no memory.
 void set_selection(Selection *next);
 // Run `move` on every range.

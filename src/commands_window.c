@@ -115,7 +115,7 @@ static void go_to(Document *doc)
         show_error("Out of memory");
 }
 
-void quit_unless_unsaved(void)
+void editor_close(void)
 {
     int unsaved = 0;
     Document *first = NULL;
@@ -141,7 +141,7 @@ void close_window(void)
     if (ed.view->split->parent)
         close_split(ed.view->split);
     else
-        quit_unless_unsaved();
+        editor_close();
 }
 
 void close_other_windows(void)

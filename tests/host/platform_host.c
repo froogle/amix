@@ -138,3 +138,23 @@ bool platform_copy_details(const char *from, const char *to)
     struct stat st;
     return worked(stat(from, &st) == 0 && chmod(to, st.st_mode) == 0);
 }
+
+// ---- The clipboard, where a test can put text as another program would
+
+static char clipboard[1000];
+static long clipboard_len;
+
+bool platform_clipboard_write(const char *text, long len)
+{
+    if (len > (long)sizeof clipboard)
+        return failed("too long for the test clipboard");
+    memcpy(clipboard, len ? text : "", len);
+    clipboard_len = len;
+    return true;
+}
+
+bool platform_clipboard_read(Buf *text)
+{
+    buf_add(text, clipboard, clipboard_len);
+    return true;
+}

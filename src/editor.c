@@ -6,6 +6,7 @@
 
 #include "buffers.h"
 #include "commands.h"
+#include "files.h"
 #include "registers.h"
 #include "splits.h"
 #include "theme.h"
@@ -41,6 +42,23 @@ void editor_free(void)
     buf_free(&ed.insert_keys);
     buf_free(&ed.macro_keys);
     registers_free();
+}
+
+bool editor_is_closing(void)
+{
+    return ed.quit;
+}
+
+void editor_open_files(char **names, int count)
+{
+    int opened = 0;
+    for (int i = 0; i < count; i++) {
+        Document *doc = open_document(names[i]);
+        if (doc && ++opened == 1)
+            show_document(doc);
+    }
+    if (opened == count)
+        show_status("Loaded %d file%s.", count, count == 1 ? "" : "s");
 }
 
 static void set_status(bool is_error, const char *format, va_list args)
@@ -111,6 +129,12 @@ Layout view_layout(const View *view)
     return (Layout){ed.settings.soft_wrap ? text_width(view) : 0, view->doc->tab_width};
 }
 
+long shown_from(const View *view, long line)
+{
+    bool wraps = ed.settings.soft_wrap && !text_line_is_long(&view->doc->text, line);
+    return wraps ? 0 : view->left;
+}
+
 void set_selection(Selection *next)
 {
     if (next->failed) {
@@ -162,6 +186,8 @@ void map_ranges(Range (*move)(Range r))
 // Rows from the one at `top` down to `row`, giving up after `limit`.
 static int rows_between(const Text *t, Layout layout, Row top, const Row *row, int limit)
 {
+    if (layout.width == 0)
+        return row->line - top.line <= limit ? row->line - top.line : limit + 1;
     int count = 0;
     while (count <= limit && top.start < row->start && row_down(t, layout, &top))
         count++;
@@ -268,6 +294,13 @@ static void normal_key(int key)
     // Choosing a register is only the start of a command.
     if (!(binding && binding->run == select_register))
         end_command();
+}
+
+bool editor_takes_alt(int letter)
+{
+    if (ed.on_key)
+        return false;
+    return ed.mode != MODE_INSERT || letter == 'd';
 }
 
 void editor_key(int key)

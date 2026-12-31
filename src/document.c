@@ -1,4 +1,5 @@
 #include "document.h"
+#include "app.h"
 
 #include <string.h>
 
@@ -498,7 +499,7 @@ bool document_change(View *view, const EditList *list, Selection *after)
 
 // ---- Opening and closing
 
-#define DEFAULT_HISTORY_BYTES (1024 * 1024L)
+long history_limit = 1024 * 1024L;
 
 bool document_init(Document *doc, const char *data, long len)
 {
@@ -514,7 +515,7 @@ bool document_init(Document *doc, const char *data, long len)
     h->cap = 8;
     h->count = 1;
     h->next_id = 1;
-    h->max_bytes = DEFAULT_HISTORY_BYTES;
+    h->max_bytes = history_limit;
     h->revisions[0] = (Revision){.parent = -1, .redo = -1};
     h->bytes = revision_size(&h->revisions[0]);
     return true;

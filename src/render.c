@@ -1,5 +1,6 @@
 #include "render.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -13,12 +14,18 @@
 
 bool grid_resize(Grid *grid, int width, int height)
 {
-    Cell *cells = mem_get((long)width * height * sizeof *cells);
-    if (!cells)
-        return false;
-    mem_free(grid->cells);
-    memset(cells, 0, (long)width * height * sizeof *cells);
-    *grid = (Grid){cells, width, height};
+    long count = (long)width * height;
+    if (count > grid->room) {
+        Cell *cells = mem_get(count * sizeof *cells);
+        if (!cells)
+            return false;
+        mem_free(grid->cells);
+        grid->cells = cells;
+        grid->room = count;
+    }
+    grid->width = width;
+    grid->height = height;
+    memset(grid->cells, 0, count * sizeof *grid->cells);
     return true;
 }
 
@@ -40,18 +47,27 @@ static Style styled(StyleName name)
     return style_over(plain(), theme.styles[name]);
 }
 
-static void put(Grid *grid, int x, int y, int c, Style style)
+static bool is_unprintable(int c)
 {
-    if (x < 0 || y < 0 || x >= grid->width || y >= grid->height)
-        return;
-    bool unprintable = c < ' ' || (c >= 0x7f && c < 0xa0);
+    return c < ' ' || (c >= 0x7f && c < 0xa0);
+}
+
+static Cell cell_of(int c, Style style)
+{
     bool reversed = style.mods & REVERSED;
-    grid->cells[(long)y * grid->width + x] = (Cell){
-        .c = unprintable ? UNPRINTABLE : c,
+    return (Cell){
+        .c = is_unprintable(c) ? UNPRINTABLE : c,
         .fg = reversed ? style.bg : style.fg,
         .bg = reversed ? style.fg : style.bg,
         .mods = style.mods & ~REVERSED,
     };
+}
+
+static void put(Grid *grid, int x, int y, int c, Style style)
+{
+    if (x < 0 || y < 0 || x >= grid->width || y >= grid->height)
+        return;
+    grid->cells[(long)y * grid->width + x] = cell_of(c, style);
 }
 
 // Write as much as fits before `end`, and return where it stopped.
@@ -64,8 +80,14 @@ static int put_text(Grid *grid, int x, int y, int end, const char *text, Style s
 
 static void fill(Grid *grid, int x, int y, int end, Style style)
 {
+    if (y < 0 || y >= grid->height)
+        return;
+    if (end > grid->width)
+        end = grid->width;
+    Cell *row = grid->cells + (long)y * grid->width;
+    Cell blank = cell_of(' ', style);
     for (; x < end; x++)
-        put(grid, x, y, ' ', style);
+        row[x] = blank;
 }
 
 // ---- Selections
@@ -76,6 +98,7 @@ typedef struct {
     bool shown;      // only the view with the keyboard shows its selections
     long i;
     long cursor;     // of selection i
+    long until;      // the last answer of mark_at holds up to here
 } Marks;
 
 static void find_cursor(Marks *marks)
@@ -111,15 +134,26 @@ typedef enum { UNMARKED, SELECTED, CURSOR } Mark;
 static Mark mark_at(Marks *marks, long pos)
 {
     const Selection *s = &marks->view->selection;
+    marks->until = LONG_MAX;
     if (!marks->shown)
         return UNMARKED;
     while (marks->i < s->count && is_behind(s->ranges[marks->i], pos)) {
         marks->i++;
         find_cursor(marks);
     }
-    if (marks->i == s->count || range_from(s->ranges[marks->i]) > pos)
+    if (marks->i == s->count)
         return UNMARKED;
-    return pos == marks->cursor ? CURSOR : SELECTED;
+    Range r = s->ranges[marks->i];
+    if (range_from(r) > pos) {
+        marks->until = range_from(r);
+        return UNMARKED;
+    }
+    if (pos == marks->cursor) {
+        marks->until = pos + 1;
+        return CURSOR;
+    }
+    marks->until = pos < marks->cursor ? marks->cursor : range_to(r);
+    return SELECTED;
 }
 
 static Style marked_style(const Marks *marks, Mark mark, Style style)
@@ -135,35 +169,69 @@ static Style marked_style(const Marks *marks, Mark mark, Style style)
 
 // ---- A row of text
 
+// Draw up to the first tab, and say how many that was. The first `hidden` are
+// left of the screen. Kept small and by itself: it runs for every letter.
+static long __attribute__((noinline)) draw_letters(Cell *to, long hidden, const unsigned char *letters, long len, Cell style)
+{
+    long i = 0;
+    for (; i < len && letters[i] != '\t'; i++) {
+        int c = letters[i];
+        if (i < hidden)
+            continue;
+        to[i] = style;
+        to[i].c = is_unprintable(c) ? UNPRINTABLE : c;
+    }
+    return i;
+}
+
+// Draws whole stretches that look the same, as working that out for each
+// character is slow on a 68000.
 static void draw_row(Grid *grid, const View *view, const Row *row, int y, Marks *marks)
 {
     const Text *t = &view->doc->text;
+    if (y >= grid->height)
+        return;
     bool is_long = text_line_is_long(t, row->line);
-    int x0 = view->x + gutter_width(view), end = view->x + view->width;
-    long left = ed.settings.soft_wrap && !is_long ? 0 : view->left;
-    long pos = row->start, column = row->indent;
+    int x0 = view->x + gutter_width(view);
+    int end = view->x + view->width < grid->width ? view->x + view->width : grid->width;
+    long left = shown_from(view, row->line);
+    Cell *first = grid->cells + (long)y * grid->width + x0, *last = first + (end - x0);
+    Cell *to = first - left + row->indent; // where the next character goes; may still be off to the left
+    long pos = row->start;
     if (row->indent > 0)
         put(grid, x0 + row->indent - 2, y, WRAP_MARK, styled(UI_WRAP));
     if (is_long && left > 0) {
         pos = row->start + left < row->end ? row->start + left : row->end;
-        column = left;
+        to = first;
     }
-    long shown_end = left + end - x0;
-    for (; pos < row->end && column < shown_end; pos++) {
-        int c = text_at(t, pos);
+    int tab_width = is_long ? 1 : view->doc->tab_width;
+    while (pos < row->end && to < last) {
         Mark mark = mark_at(marks, pos);
-        int width = c == '\t' && !is_long ? view->doc->tab_width - column % view->doc->tab_width : 1;
-        for (int i = 0; i < width; i++, column++) {
-            if (column < left || column >= shown_end)
-                continue;
-            // On a tab, the cursor is only the first column of it.
-            Mark here = i > 0 && mark == CURSOR ? SELECTED : mark;
-            put(grid, x0 + column - left, y, c == '\t' ? ' ' : c, marked_style(marks, here, plain()));
-        }
+        Cell cell = cell_of(' ', marked_style(marks, mark, plain()));
+        // On a tab, the cursor is only the first column of it.
+        Cell rest_of_tab = mark == CURSOR ? cell_of(' ', marked_style(marks, SELECTED, plain())) : cell;
+        long len;
+        const unsigned char *run = (const unsigned char *)text_run(t, pos, &len);
+        long until = marks->until < row->end ? marks->until : row->end;
+        if (len > until - pos)
+            len = until - pos;
+        if (len > last - to)
+            len = last - to;
+        long letters = draw_letters(to, first - to, run, len, cell);
+        to += letters;
+        pos += letters;
+        if (letters == len)
+            continue;
+        // It stopped at a tab.
+        pos++;
+        int width = tab_width - (to - first + left) % tab_width;
+        for (int i = 0; i < width; i++, to++)
+            if (to >= first && to < last)
+                *to = i == 0 ? cell : rest_of_tab;
     }
     // The line break, or the end of the file, shows when it is selected.
-    if (row->last && pos == row->end && column >= left && column < shown_end)
-        put(grid, x0 + column - left, y, ' ', marked_style(marks, mark_at(marks, pos), plain()));
+    if (row->last && pos == row->end && to >= first && to < last)
+        *to = cell_of(' ', marked_style(marks, mark_at(marks, pos), plain()));
 }
 
 // ---- Line numbers
@@ -182,19 +250,22 @@ static bool has_a_cursor(const View *view, long line)
 static void draw_line_number(Grid *grid, const View *view, long line, int y, long cursor_line)
 {
     const Text *t = &view->doc->text;
-    char number[16];
     bool focused = view == ed.view;
     bool relative = ed.settings.line_numbers == LINE_NUMBERS_RELATIVE && focused && ed.mode != MODE_INSERT;
     int digits = gutter_width(view) - 2;
     bool past_the_end = text_line_start(t, line) == text_len(t);
-    if (past_the_end)
-        snprintf(number, sizeof number, "%*s", digits, "~");
-    else if (relative && line != cursor_line)
-        snprintf(number, sizeof number, "%*ld", digits, line > cursor_line ? line - cursor_line : cursor_line - line);
-    else
-        snprintf(number, sizeof number, "%*ld", digits, line + 1);
     bool selected = focused && has_a_cursor(view, line);
-    put_text(grid, view->x + 1, y, view->x + 1 + digits, number, styled(selected ? UI_LINENR_SELECTED : UI_LINENR));
+    Style style = styled(selected ? UI_LINENR_SELECTED : UI_LINENR);
+    int x = view->x + digits; // of the last digit
+    if (past_the_end) {
+        put(grid, x, y, '~', style);
+        return;
+    }
+    long number = line + 1;
+    if (relative && line != cursor_line)
+        number = line > cursor_line ? line - cursor_line : cursor_line - line;
+    for (; number > 0; number /= 10)
+        put(grid, x--, y, '0' + number % 10, style);
 }
 
 static void draw_text(Grid *grid, const View *view)

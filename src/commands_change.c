@@ -477,6 +477,45 @@ void replace_with_yanked(void)
     exit_select_mode();
 }
 
+// ---- The clipboard
+
+void yank_to_clipboard(void)
+{
+    ed.chosen_register = CLIPBOARD_REGISTER;
+    yank();
+}
+
+void yank_main_to_clipboard(void)
+{
+    Range main = selection_primary(ranges_now());
+    Values values = {0};
+    copy_range(&values.text, range_from(main), range_to(main));
+    buf_add(&values.ends, &values.text.len, sizeof(long));
+    if (register_set(CLIPBOARD_REGISTER, &values))
+        show_status("yanked main selection to register %c", CLIPBOARD_REGISTER);
+    else
+        show_error("Out of memory");
+    exit_select_mode();
+}
+
+void paste_clipboard_after(void)
+{
+    ed.chosen_register = CLIPBOARD_REGISTER;
+    paste_after();
+}
+
+void paste_clipboard_before(void)
+{
+    ed.chosen_register = CLIPBOARD_REGISTER;
+    paste_before();
+}
+
+void replace_with_clipboard(void)
+{
+    ed.chosen_register = CLIPBOARD_REGISTER;
+    replace_with_yanked();
+}
+
 static void rotate_contents(long by)
 {
     Values values = selected_text(), turned = {0};

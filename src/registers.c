@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "platform.h"
+
 static Values registers[256];
 
 void values_add(Values *values, const char *text, long len)
@@ -29,6 +31,54 @@ void values_free(Values *values)
     buf_free(&values->ends);
 }
 
+static void keep(Values *in, Values *values)
+{
+    values_free(in);
+    *in = *values;
+    memset(values, 0, sizeof *values);
+}
+
+// ---- The clipboard
+
+static bool is_clipboard(int name)
+{
+    return name == CLIPBOARD_REGISTER || name == PRIMARY_CLIPBOARD_REGISTER;
+}
+
+// The values with a line break between them, as other programs see them.
+static Buf joined(const Values *values)
+{
+    Buf all = {0};
+    for (long i = 0; i < values_count(values); i++) {
+        long len;
+        const char *text = values_get(values, i, &len);
+        if (i > 0)
+            buf_add_char(&all, '\n');
+        buf_add(&all, text, len);
+    }
+    return all;
+}
+
+// What we copied ourselves is still here, one value per selection. It is
+// only replaced when another program has put something else there since.
+static void take_from_clipboard(Values *ours)
+{
+    Buf theirs = {0};
+    if (platform_clipboard_read(&theirs)) {
+        Buf all = joined(ours);
+        bool same = all.len == theirs.len && (all.len == 0 || memcmp(all.data, theirs.data, all.len) == 0);
+        if (!same && !all.failed) {
+            Values fresh = {0};
+            values_add(&fresh, theirs.data, theirs.len);
+            keep(ours, &fresh);
+        }
+        buf_free(&all);
+    }
+    buf_free(&theirs);
+}
+
+// ---- Reading and writing
+
 bool register_set(int name, Values *values)
 {
     bool complete = !values->text.failed && !values->ends.failed;
@@ -36,15 +86,22 @@ bool register_set(int name, Values *values)
         values_free(values);
         return complete;
     }
-    values_free(&registers[name & 255]);
-    registers[name & 255] = *values;
-    memset(values, 0, sizeof *values);
+    if (is_clipboard(name)) {
+        Buf all = joined(values);
+        if (!all.failed)
+            platform_clipboard_write(all.data, all.len);
+        buf_free(&all);
+    }
+    keep(&registers[name & 255], values);
     return true;
 }
 
 const Values *register_get(int name)
 {
-    return &registers[name & 255];
+    Values *values = &registers[name & 255];
+    if (is_clipboard(name))
+        take_from_clipboard(values);
+    return values;
 }
 
 void registers_free(void)

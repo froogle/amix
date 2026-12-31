@@ -65,6 +65,11 @@ static const Keymap window_menu = KEYMAP("Window", window_bindings);
 
 static const Binding space_bindings[] = {
     {'w', 0, "Window", &window_menu},
+    {'y', yank_to_clipboard, "Yank selections to clipboard", 0},
+    {'Y', yank_main_to_clipboard, "Yank main selection to clipboard", 0},
+    {'p', paste_clipboard_after, "Paste clipboard after selections", 0},
+    {'P', paste_clipboard_before, "Paste clipboard before selections", 0},
+    {'R', replace_with_clipboard, "Replace selections by clipboard content", 0},
 };
 static const Keymap space_menu = KEYMAP("Space", space_bindings);
 
