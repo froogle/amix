@@ -26,9 +26,62 @@ typedef enum {
     UI_STATUSLINE_INACTIVE,
     UI_WINDOW,
     UI_WRAP,
-    UI_ERROR,
+    UI_ERROR, // also words such as FIXME in comments
+    // Parts of a program's text.
+    SYN_ATTRIBUTE,
+    SYN_COMMENT,
+    SYN_CONSTANT,
+    SYN_CONSTANT_BUILTIN,
+    SYN_BOOLEAN,
+    SYN_CHARACTER,
+    SYN_ESCAPE,
+    SYN_NUMBER,
+    SYN_INTEGER,
+    SYN_FLOAT,
+    SYN_CONSTRUCTOR,
+    SYN_FUNCTION,
+    SYN_FUNCTION_BUILTIN,
+    SYN_METHOD,
+    SYN_FUNCTION_SPECIAL,
+    SYN_KEYWORD,
+    SYN_CONTROL,
+    SYN_CONDITIONAL,
+    SYN_EXCEPTION,
+    SYN_IMPORT,
+    SYN_REPEAT,
+    SYN_RETURN,
+    SYN_DIRECTIVE,
+    SYN_KEYWORD_FUNCTION,
+    SYN_KEYWORD_OPERATOR,
+    SYN_STORAGE_MODIFIER,
+    SYN_STORAGE_TYPE,
+    SYN_LABEL,
+    SYN_NAMESPACE,
+    SYN_OPERATOR,
+    SYN_PUNCTUATION,
+    SYN_BRACKET,
+    SYN_DELIMITER,
+    SYN_PUNCTUATION_SPECIAL,
+    SYN_STRING,
+    SYN_TYPE,
+    SYN_TYPE_BUILTIN,
+    SYN_VARIANT,
+    SYN_VARIABLE,
+    SYN_VARIABLE_BUILTIN,
+    SYN_MEMBER,
+    SYN_PARAMETER,
+    SYN_URL,
+    SYN_TAG,
+    SYN_HINT,
+    SYN_INFO,
+    SYN_WARNING,
     STYLE_COUNT
 } StyleName;
+
+// What Helix's themes call each of them. A style a theme doesn't have is that
+// of the name with its last part taken off: keyword.control.repeat is as
+// keyword.control, or else as keyword.
+extern const char *const style_scopes[STYLE_COUNT];
 
 #define MAX_COLORS 64
 
