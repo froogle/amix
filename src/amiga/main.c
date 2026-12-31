@@ -129,9 +129,14 @@ static int edit(char **names, int count)
         complain("could not open a window");
         return result;
     }
-    // Questions such as "Please insert volume..." come up beside our window.
+    // No questions about ENVARC: when that isn't there.
+    process->pr_WindowPtr = (APTR)-1;
+    bool started = editor_init(window_columns(), window_rows());
+    if (started)
+        settings_load();
+    // Later ones such as "Please insert volume..." come up beside our window.
     process->pr_WindowPtr = window_get();
-    if (editor_init(window_columns(), window_rows())) {
+    if (started) {
         editor_open_files(names, count);
         window_use_theme();
         window_resized();

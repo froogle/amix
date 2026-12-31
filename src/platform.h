@@ -30,6 +30,9 @@ bool platform_current_folder(Buf *name);
 // Another name in the same folder as path.
 bool platform_name_beside(const char *path, const char *name, Buf *result);
 
+// Where the user's settings are. Ends so that a name can follow.
+const char *platform_settings_folder(void);
+
 typedef struct PlatformFile PlatformFile;
 
 PlatformFile *platform_open(const char *path);

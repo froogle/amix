@@ -97,6 +97,24 @@ static bool read_into(Text *t, PlatformFile *file, long size)
     }
 }
 
+bool read_small_file(const char *path, Buf *text, Buf *problem)
+{
+    static char chunk[512];
+    PlatformFile *file = platform_open(path);
+    long got = file ? 1 : -1;
+    while (got > 0) {
+        got = platform_read(file, chunk, sizeof chunk);
+        buf_add(text, chunk, got > 0 ? got : 0);
+    }
+    if (got < 0)
+        buf_add_string(problem, platform_problem());
+    else if (text->failed)
+        buf_add_string(problem, "Out of memory");
+    if (file)
+        platform_close(file);
+    return got == 0 && !text->failed;
+}
+
 static bool read_document(Document *doc, const char *full_name)
 {
     if (!platform_file_info(full_name, &doc->on_disk)) {

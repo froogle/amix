@@ -4,7 +4,7 @@
 
 Theme theme;
 
-#define NONE (-1)
+#define NONE NO_COLOR
 
 const char *const style_scopes[STYLE_COUNT] = {
     [UI_TEXT] = "ui.text",
@@ -12,10 +12,10 @@ const char *const style_scopes[STYLE_COUNT] = {
     [UI_LINENR_SELECTED] = "ui.linenr.selected",
     [UI_SELECTION] = "ui.selection",
     [UI_SELECTION_PRIMARY] = "ui.selection.primary",
-    [UI_CURSOR] = "ui.cursor",
+    [UI_CURSOR] = "ui.cursor.normal",
     [UI_CURSOR_SELECT] = "ui.cursor.select",
     [UI_CURSOR_INSERT] = "ui.cursor.insert",
-    [UI_CURSOR_PRIMARY] = "ui.cursor.primary",
+    [UI_CURSOR_PRIMARY] = "ui.cursor.primary.normal",
     [UI_CURSOR_PRIMARY_SELECT] = "ui.cursor.primary.select",
     [UI_CURSOR_PRIMARY_INSERT] = "ui.cursor.primary.insert",
     [UI_STATUSLINE] = "ui.statusline",
@@ -132,23 +132,37 @@ static int place_of(long color)
     return theme.color_count;
 }
 
-static Style default_style(const char *scope)
+bool theme_default_style(const char *scope, int len, ThemeStyle *style)
 {
-    for (size_t len = strlen(scope); len > 0;) {
-        for (unsigned i = 0; i < sizeof defaults / sizeof *defaults; i++)
-            if (strlen(defaults[i].scope) == len && memcmp(defaults[i].scope, scope, len) == 0)
-                return (Style){place_of(defaults[i].fg), place_of(defaults[i].bg), defaults[i].mods};
-        while (len > 0 && scope[--len] != '.')
-            ;
+    for (unsigned i = 0; i < sizeof defaults / sizeof *defaults; i++)
+        if ((int)strlen(defaults[i].scope) == len && memcmp(defaults[i].scope, scope, len) == 0) {
+            *style = (ThemeStyle){defaults[i].fg, defaults[i].bg, defaults[i].mods};
+            return true;
+        }
+    return false;
+}
+
+void theme_build(bool (*find)(const char *scope, int len, ThemeStyle *style))
+{
+    memset(&theme, 0, sizeof theme);
+    for (int i = 0; i < STYLE_COUNT; i++) {
+        const char *scope = style_scopes[i];
+        ThemeStyle style = {NONE, NONE, 0};
+        int len = strlen(scope);
+        while (len > 0 && !find(scope, len, &style))
+            while (len > 0 && scope[--len] != '.')
+                ;
+        // What is selected must be seen, whatever the theme leaves out.
+        bool must_show = i >= UI_SELECTION && i <= UI_CURSOR_PRIMARY_INSERT;
+        if (must_show && style.bg == NONE)
+            style.mods |= REVERSED;
+        theme.styles[i] = (Style){place_of(style.fg), place_of(style.bg), style.mods};
     }
-    return (Style){0};
 }
 
 void theme_use_default(void)
 {
-    memset(&theme, 0, sizeof theme);
-    for (int i = 0; i < STYLE_COUNT; i++)
-        theme.styles[i] = default_style(style_scopes[i]);
+    theme_build(theme_default_style);
 }
 
 Style style_over(Style under, Style top)

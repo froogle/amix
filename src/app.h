@@ -12,6 +12,8 @@
 // false when there was no memory; editor_free is still needed then.
 bool editor_init(int width, int height);
 void editor_free(void);
+// Use what the user has in config.toml. A mistake there is shown as a message.
+void settings_load(void);
 void editor_resize(int width, int height);
 // Show the first of these files and have the others ready.
 void editor_open_files(char **names, int count);

@@ -1,5 +1,6 @@
 // The platform's own names for the calls that failing.c stands in front of.
 #define platform_problem real_platform_problem
+#define platform_settings_folder real_platform_settings_folder
 #define platform_read real_platform_read
 #define platform_create real_platform_create
 #define platform_write real_platform_write

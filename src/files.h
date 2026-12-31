@@ -9,6 +9,10 @@
 // when it can't be read.
 Document *open_document(const char *path);
 
+// All of a short file, such as one with settings. False, with the reason in
+// `problem`, when it can't be read.
+bool read_small_file(const char *path, Buf *text, Buf *problem);
+
 // Save under a new name, or under its own when path is NULL. Shows a message
 // either way. Without `force` it won't replace a file that amix didn't write
 // or read last. A save that fails leaves the old file as it was.

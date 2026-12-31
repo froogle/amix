@@ -2,6 +2,8 @@
 #ifndef THEME_H
 #define THEME_H
 
+#include <stdbool.h>
+
 enum { BOLD = 1, ITALIC = 2, UNDERLINED = 4, REVERSED = 8 };
 
 // Colours are places in the theme's list. 0 leaves what is beneath.
@@ -84,6 +86,13 @@ typedef enum {
 extern const char *const style_scopes[STYLE_COUNT];
 
 #define MAX_COLORS 64
+#define NO_COLOR (-1)
+
+// What a theme says of one style.
+typedef struct {
+    long fg, bg; // 0xRRGGBB or NO_COLOR
+    int mods;
+} ThemeStyle;
 
 typedef struct {
     long colors[MAX_COLORS]; // 0xRRGGBB, from place 1 on
@@ -94,6 +103,10 @@ typedef struct {
 extern Theme theme;
 
 void theme_use_default(void);
+// What the default theme says of this name, or false when it has nothing.
+bool theme_default_style(const char *scope, int len, ThemeStyle *style);
+// Makes the theme from what `find` says of each name that the theme has.
+void theme_build(bool (*find)(const char *scope, int len, ThemeStyle *style));
 // `top` where it says something, `under` where it doesn't.
 Style style_over(Style under, Style top);
 

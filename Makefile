@@ -32,6 +32,17 @@ host-tests: $(call test_binaries,$(TESTS))
 
 check: host-tests amiga-tests window-tests
 
+# The themes that amix has in itself, as strings of C.
+build/themes.h: $(wildcard themes/*.toml)
+	@mkdir -p $(@D)
+	for f in $^; do \
+		echo "{\"$$(basename $$f .toml)\","; \
+		sed 's/\\/\\\\/g; s/"/\\"/g; s/^/"/; s/$$/\\n"/' $$f; \
+		echo "},"; \
+	done > $@
+
+build/host/theme_files.o build/amiga/theme_files.o: build/themes.h
+
 build/host/%.o: src/%.c $(HEADERS)
 	@mkdir -p $(@D)
 	$(CC_HOST) $(HOST_FLAGS) -c -o $@ $<

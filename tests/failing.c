@@ -15,6 +15,7 @@ long platform_fail_at;
 long platform_fail_count = 1;
 bool platform_read_fails;
 bool platform_clipboard_fails;
+const char *platform_settings_are_in = "build/files/";
 static bool last_was_made_to_fail;
 
 // Counts one step of saving, and says whether it is the one to fail.
@@ -38,6 +39,11 @@ static bool made_to_fail(void)
 const char *platform_problem(void)
 {
     return last_was_made_to_fail ? "made to fail" : real_platform_problem();
+}
+
+const char *platform_settings_folder(void)
+{
+    return platform_settings_are_in;
 }
 
 PlatformFile *platform_create(const char *path)

@@ -27,6 +27,11 @@ static bool worked(bool ok)
     return ok || failed(strerror(errno));
 }
 
+const char *platform_settings_folder(void)
+{
+    return "";
+}
+
 bool platform_file_info(const char *path, FileInfo *info)
 {
     struct stat st;

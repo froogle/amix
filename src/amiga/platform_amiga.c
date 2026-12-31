@@ -51,6 +51,11 @@ static bool examine_name(const char *path, struct FileInfoBlock **info)
     return ok;
 }
 
+const char *platform_settings_folder(void)
+{
+    return "ENVARC:amix/";
+}
+
 bool platform_file_info(const char *path, FileInfo *info)
 {
     memset(info, 0, sizeof *info);

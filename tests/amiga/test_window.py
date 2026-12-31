@@ -14,6 +14,7 @@ BUILD = emulator.ROOT / "build/amiga"
 SAMPLE = '#include <stdio.h>\n\nint main(void)\n{\n\tputs("hello");\n}\n'
 MANY_LINES = "".join(f"static int number_{i}(int value) {{ return value * {i} + 17; }} // line\n" for i in range(400))
 CODE = (emulator.ROOT / "src/document.c").read_text()
+PYTHON = (emulator.ROOT / "tests/amiga/emulator.py").read_text()
 ALL = list(emulator.MACHINES)
 SLOW = ["a1200-3.1", "a600-3.1"]
 CLIPBOARD = "assign DEVS DF1:Devs\nassign CLIPS RAM:\n"
@@ -150,6 +151,15 @@ def resizing(out):
     assert big[2] == "   3 int main(void)" and len(big) > 15, big
 
 
+@case("""assign ENVARC SYS:envarc
+start SYS:amix SYS:a.c
+colors
+picture theme""")
+def theme_from_the_settings(out):
+    # A light one: Workbench's pen 2 is white, and 1 is black.
+    assert out.screens[0][3].endswith("22222"), out.screens
+
+
 @case("""screen 640 256 1
 start SYS:amix SYS:a.c
 keys jjwv
@@ -214,6 +224,17 @@ def typing_in_a_program(out):
     assert max(out.times) <= (400 if slow else 150), out.times
 
 
+@case("""start SYS:amix SYS:code.py
+picture python
+time 20 j
+keys i
+time 5 x
+time 5 <ret>""", SLOW)
+def typing_in_python(out):
+    slow = "a600" in out.machine
+    assert max(out.times) <= (400 if slow else 150), out.times
+
+
 # The /* changes the colours of every line, which takes seconds.
 @case("""start SYS:amix SYS:many.c
 busy i/*<esc>""", SLOW)
@@ -270,12 +291,12 @@ def run_case(job):
     machine, check, commands, options = job
     folder = BUILD / "window-tests"
     folder.mkdir(exist_ok=True)
-    texts = {"cmds": commands + "\n", "a.c": SAMPLE, "many.c": MANY_LINES, "code.c": CODE, "big.c": MANY_LINES * 25}
+    texts = {"cmds": commands + "\n", "a.c": SAMPLE, "many.c": MANY_LINES, "code.c": CODE, "code.py": PYTHON, "envarc/amix/config.toml": 'theme = "amix-light"\n', "big.c": MANY_LINES * 25}
     files = {"amix": BUILD / "amix", "drive": BUILD / "tests/drive"}
     for name, text in texts.items():
         if name == "big.c" and "big.c" not in commands:
             continue
-        files[name] = folder / f"{check.__name__}-{machine}-{name}"
+        files[name] = folder / f"{check.__name__}-{machine}-{name.replace('/', '-')}"
         files[name].write_text(text, "latin-1")
     drive = emulator.run(machine, check.__name__, files, "SYS:drive SYS:cmds >SYS:out.txt", seconds=40, **options)
     if not drive:
