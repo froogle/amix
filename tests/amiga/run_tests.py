@@ -10,7 +10,7 @@ import emulator
 DISKS = {"SYS:": "", "RAM:": "SYS:prepare RAM:\n", "DF0:": "SYS:prepare DF0: format\n"}
 # The tests that care which disk they run on. The others use the hard drive.
 DISKS_FOR = {"test_files": list(DISKS), "test_disks": ["DF0:"]}
-SLOWEST_FIRST = ["test_changing", "test_files", "test_screen"]
+SLOWEST_FIRST = ["test_highlight", "test_changing", "test_files", "test_screen"]
 CLIPBOARD = "SYS:prepare assign DEVS DF1:Devs\nSYS:prepare assign CLIPS RAM:\n"
 
 
@@ -22,7 +22,8 @@ def run_on(job):
     script = (CLIPBOARD if uses_clipboard else "") + DISKS[disk] + f"cd {disk}\nSYS:{test} >SYS:said.txt\n"
     name = f"{test}-{disk[:-1]}"
     # Some tests hold files of 600 KB, more than a plain machine has room for.
-    drive = emulator.run(machine, name, files, script, seconds=90, options="--fast_memory=8192", workbench=uses_clipboard)
+    # Nothing here measures time, so the emulator needn't get it exactly right.
+    drive = emulator.run(machine, name, files, script, seconds=90, options="--fast_memory=8192 --accuracy=-1", workbench=uses_clipboard)
     if not drive:
         return False, f"{machine} {name}: did not finish\n"
     said = emulator.output(drive, "said.txt")
