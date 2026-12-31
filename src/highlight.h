@@ -34,5 +34,7 @@ bool highlight_line_start(struct Document *doc, long line, LineStart *start);
 // The style of each byte of a line, or NULL when it is plain. They stay good
 // until the next call.
 const unsigned char *highlight_line(struct Document *doc, long line);
+// What the opening bracket of C or C++ at pos is for. Its line must be done.
+BracketUse highlight_bracket_use(struct Document *doc, long pos);
 
 #endif

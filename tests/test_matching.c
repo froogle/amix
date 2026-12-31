@@ -5,18 +5,6 @@
 #include "splits.h"
 #include "typing.h"
 
-static void check_code(const Language *language, const char *before, const char *keys, const char *after, int line)
-{
-    open_marked(before);
-    document_set_language(ed.view->doc, language);
-    press(keys);
-    check_same(marked_text(), after, __FILE__, line);
-    close_editor();
-}
-#define check_c(before, keys, after) check_code(&language_c, (before), (keys), (after), __LINE__)
-#define check_cpp(before, keys, after) check_code(&language_cpp, (before), (keys), (after), __LINE__)
-#define check_python(before, keys, after) check_code(&language_python, (before), (keys), (after), __LINE__)
-
 static void check_message(const char *before, const char *keys, const char *want, int line)
 {
     open_marked(before);

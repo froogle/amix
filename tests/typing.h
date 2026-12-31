@@ -9,10 +9,16 @@
 
 #define check_keys(before, keys, after) check_typing((before), (keys), (after), __FILE__, __LINE__)
 
+// The same in a program.
+#define check_c(before, keys, after) check_typing_in(&language_c, (before), (keys), (after), __FILE__, __LINE__)
+#define check_cpp(before, keys, after) check_typing_in(&language_cpp, (before), (keys), (after), __FILE__, __LINE__)
+#define check_python(before, keys, after) check_typing_in(&language_python, (before), (keys), (after), __FILE__, __LINE__)
+
 void open_marked(const char *marked);
 void press(const char *keys);
 const char *marked_text(void);
 void close_editor(void);
 void check_typing(const char *before, const char *keys, const char *after, const char *file, int line);
+void check_typing_in(const Language *language, const char *before, const char *keys, const char *after, const char *file, int line);
 
 #endif

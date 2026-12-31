@@ -46,7 +46,7 @@ Qlx<esc>Q q 2j 2k "ay "ap "bd "bP "#p ".P 2p 3R 2> 2<lt> 2u 2U iab<esc>. 2.
 /a<ret>/b<ret>/<up><up><ret> %s\\d<esc> /b<esc> /<C-r>"<ret>
 A(x)<esc> o{<ret>x<esc> a{<ret><esc> ox<C-r>"y<esc> iab<left>c<esc> ia<home>b<end>c<esc> i<S-tab><esc> i<C-d><esc> i<A-d><esc>
 mm vmm mi( ma( mim mam 2mam mi" miw maw miW maW mip map 2mip ms( ms" ms<ret> mr([ mrm" md( mdm 2mdm mr(<esc>
-]p [p 2]p v]p v[p g. <C-o> <C-i> <C-s> gg<C-o> 2<C-o>""".split()
+]p [p 2]p v]p v[p g. mif maf mit mat mia maa mic mac miT maT mie mae ]f [f ]t [t ]a [a ]c [c ]T [T ]e [e v]a v[a 2]a 2[a <C-o> <C-i> <C-s> gg<C-o> 2<C-o>""".split()
 WINDOW_KEYS = "zz zt zb zj zk 3zj Zjjk<esc> /9<ret> ?1<ret> n N gt gc gb 3gt 99gt 3gb 99gb <C-d> <C-u> <C-f> <C-b> 3<C-d> 2<C-f> 10j 20gg v ge 5k w x C".split()
 PIECES = ["a", "b", "ab", "abc", " ", " ", "  ", ".", "(", ")", "12", "-7", "\n", "\n", "\n\n", "\t", "foo_bar", "A.b"]
 

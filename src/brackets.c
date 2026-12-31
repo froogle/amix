@@ -103,11 +103,6 @@ static bool quotes_round(Reader *reader, long pos, long *open, long *close)
 
 // ---- For commands
 
-static bool is_program(const Document *doc)
-{
-    return doc->language->highlight != NULL;
-}
-
 long matching_bracket(Document *doc, long pos, bool from_inside)
 {
     const Text *t = &doc->text;

@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "motion.h"
 #include "theme.h"
 
 const unsigned char brackets[] = "()[]{}<>\xab\xbb";
@@ -26,6 +27,11 @@ bool is_bracket(int c)
 }
 
 // ---- What each character is
+
+bool is_program(const Document *doc)
+{
+    return doc->language->highlight != NULL;
+}
 
 static Part part_of_style(int style, int c)
 {
@@ -72,23 +78,34 @@ Reader reader_at(Document *doc, long pos)
     return reader;
 }
 
+static void go_to(Reader *reader, long pos)
+{
+    if (pos < reader->line_start || pos >= reader->line_end)
+        read_line(reader, text_line_of(&reader->doc->text, pos));
+}
+
+static const unsigned char *styles_of_line(Reader *reader)
+{
+    if (!reader->has_styles)
+        reader->styles = highlight_line(reader->doc, reader->line);
+    reader->has_styles = true;
+    return reader->styles;
+}
+
 Part part_at(Reader *reader, long pos)
 {
     const Text *t = &reader->doc->text;
-    if (pos < reader->line_start || pos >= reader->line_end)
-        read_line(reader, text_line_of(t, pos));
+    go_to(reader, pos);
     int c = text_at(t, pos);
     if (c < 0 || c == '\n' || c == '\r')
         return CODE_TEXT;
     bool may_be_less_than = c == '<' || c == '>';
     if (reader->only_code && !may_be_less_than)
         return is_bracket(c) ? CODE_BRACKET : CODE_TEXT;
-    if (!reader->has_styles)
-        reader->styles = highlight_line(reader->doc, reader->line);
-    reader->has_styles = true;
-    if (!reader->styles)
+    const unsigned char *styles = styles_of_line(reader);
+    if (!styles)
         return is_bracket(c) && !may_be_less_than ? CODE_BRACKET : CODE_TEXT;
-    return part_of_style(reader->styles[pos - reader->line_start], c);
+    return part_of_style(styles[pos - reader->line_start], c);
 }
 
 // Brackets may be missing while a program is being typed. So a } closes all that
@@ -178,4 +195,104 @@ long closing_bracket_after(Reader *reader, long pos)
         }
     }
     return -1;
+}
+
+// ---- Steps from one piece of code to the next
+
+static const bool solid[256] = {['!' ... 255] = true};
+
+long next_solid(Reader *reader, long pos, long end)
+{
+    return pos < end ? text_find(&reader->doc->text, pos, end, solid) : -1;
+}
+
+long next_code(Reader *reader, long pos, long end)
+{
+    while ((pos = next_solid(reader, pos, end)) >= 0 && part_at(reader, pos) == IN_COMMENT)
+        pos = comment_at(reader, pos).to;
+    return pos;
+}
+
+long code_before(Reader *reader, long pos)
+{
+    while (pos >= 0 && (pos = text_find(&reader->doc->text, pos, -1, solid)) >= 0 && part_at(reader, pos) == IN_COMMENT)
+        pos = comment_at(reader, pos).from - 1;
+    return pos;
+}
+
+long trim_end(const Text *t, long from, long to)
+{
+    long last = to > from ? text_find(t, to - 1, from - 1, solid) : -1;
+    return last < 0 ? from : last + 1;
+}
+
+static bool line_starts_in_comment(Reader *reader, long line)
+{
+    if (line >= text_line_count(&reader->doc->text))
+        return false;
+    read_line(reader, line);
+    return !reader->start.in_code;
+}
+
+Span comment_at(Reader *reader, long pos)
+{
+    const Text *t = &reader->doc->text;
+    long first = pos;
+    while (first > 0 && part_at(reader, first - 1) == IN_COMMENT)
+        first--;
+    long line = text_line_of(t, pos), last_line = line;
+    bool goes_back = first == text_line_start(t, line) && line_starts_in_comment(reader, line);
+    if (goes_back) {
+        while (line > 0 && line_starts_in_comment(reader, line))
+            line--;
+        first = text_line_end(t, line);
+        while (first > 0 && part_at(reader, first - 1) == IN_COMMENT)
+            first--;
+    }
+    long end = pos;
+    if (line_starts_in_comment(reader, last_line + 1)) {
+        while (line_starts_in_comment(reader, last_line + 1))
+            last_line++;
+        end = text_line_start(t, last_line);
+    }
+    while (part_at(reader, end) == IN_COMMENT)
+        end++;
+    return (Span){first, end};
+}
+
+bool is_word_at(const Text *t, long pos, const char *word)
+{
+    if (char_kind(text_at(t, pos - 1)) == CHAR_WORD)
+        return false;
+    for (; *word; word++, pos++)
+        if (text_at(t, pos) != *word)
+            return false;
+    return char_kind(text_at(t, pos)) != CHAR_WORD;
+}
+
+long word_start(const Text *t, long pos)
+{
+    while (char_kind(text_at(t, pos - 1)) == CHAR_WORD)
+        pos--;
+    return pos;
+}
+
+long word_end(const Text *t, long pos)
+{
+    while (char_kind(text_at(t, pos)) == CHAR_WORD)
+        pos++;
+    return pos;
+}
+
+int style_at(Reader *reader, long pos)
+{
+    go_to(reader, pos);
+    const unsigned char *styles = styles_of_line(reader);
+    return styles ? styles[pos - reader->line_start] : UI_TEXT;
+}
+
+bool is_keyword_at(Reader *reader, long pos)
+{
+    int style = style_at(reader, pos);
+    return style >= SYN_KEYWORD && style <= SYN_STORAGE_TYPE;
 }

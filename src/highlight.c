@@ -271,3 +271,12 @@ const unsigned char *highlight_line(Document *doc, long line)
     kept->last_used = ++uses;
     return kept->styles;
 }
+
+BracketUse highlight_bracket_use(Document *doc, long pos)
+{
+    long line = text_line_of(&doc->text, pos), at = pos - text_line_start(&doc->text, line);
+    if (!has_colours(doc) || text_state(&doc->text, line) == STATE_UNKNOWN || at >= MOST_OF_A_LINE)
+        return OTHER_USE;
+    int len = copy_line(doc, line);
+    return c_bracket_use(state_before(doc, line), text, len, doc->language->highlight == highlight_cpp, at);
+}

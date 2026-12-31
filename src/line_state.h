@@ -65,9 +65,25 @@ typedef struct {
     int depth;      // how many brackets and strings
     bool in_code;   // not in a string, a comment or a preprocessor line
     bool in_braces; // the innermost is a { of C
+    bool in_directive; // a preprocessor line goes on here
 } LineStart;
 
 LineStart c_line_start(const CState *state);
 LineStart python_line_start(const PythonState *state);
+
+// What an opening bracket of C is for.
+typedef enum {
+    OTHER_USE,
+    FUNCTION_BODY,
+    CLASS_BODY, // also of a struct or union
+    ENUM_BODY,
+    ARGUMENT_LIST, // or one of parameters
+    VALUE_LIST,
+    EXPRESSION_PARENS,
+    DECLARATOR_PARENS, // the first in int (*name)(void)
+} BracketUse;
+
+// `before` is the state where the line starts, and `at` the place in it.
+BracketUse c_bracket_use(const LineState *before, const char *line, int len, bool is_cpp, int at);
 
 #endif

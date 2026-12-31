@@ -193,6 +193,9 @@ static struct {
     int count;
     int angle;          // the token < that opens a template, once known
     Level next_paren;   // what the next ( is, once known
+    bool opens_function; // the last { did
+    int asked;          // the place of the bracket that c_bracket_use asks about, or -1
+    BracketUse answer;
 } line;
 
 static void style(int from, int to, StyleName name)
@@ -1243,6 +1246,7 @@ static void open_paren(int i)
 static void open_brace(int i)
 {
     int before = kind_before(i), now = line.state->stage;
+    line.opens_function = false;
     close_angles();
     switch (line.state->block) {
     case MEMBERS:
@@ -1255,17 +1259,19 @@ static void open_brace(int i)
         open_level(TOP, START, START);
         return;
     }
-    bool after_function = before == ')' || before == KEYWORD || before == '}' || before == NOTHING;
+    bool after_function = before == ')' || before == KEYWORD || before == '}' || before == '&' || before == AND_AND || before == NOTHING;
     switch (stage()) {
     case START:
         open_level(before == VALUE && declares(level()) ? TOP : BLOCK, START, START);
         return;
     case RESULT_TYPE:
+        line.opens_function = true;
         open_level(BLOCK, START, names_values() ? now : START);
         return;
     case AFTER_NAME:
     case INITIALIZERS:
         if (after_function) {
+            line.opens_function = true;
             open_level(BLOCK, START, START);
             return;
         }
@@ -1362,6 +1368,12 @@ static void open_square(int i)
     open_level(line.cpp && !follows_value ? CAPTURE : SQUARE, VALUE_NEXT, now == START ? VALUE_NEXT : now);
 }
 
+// Whether we are after the ) of a function being declared.
+static bool follows_method(void)
+{
+    return line.cpp && stage() == AFTER_NAME && declares(level());
+}
+
 // Gives the last token it took.
 static int read_sign_token(int i)
 {
@@ -1430,6 +1442,8 @@ static int read_sign_token(int i)
     case '*':
     case '&':
     case AND_AND:
+        if (follows_method())
+            break; // void name() &
         if (stage() == AFTER_TYPE && (kind == '*' || line.cpp))
             style_token(i, SYN_TYPE_BUILTIN);
         else
@@ -1446,7 +1460,7 @@ static int read_sign_token(int i)
         in_expression();
         break;
     case ARROW:
-        if (kind_before(i) == ')' && stage() == AFTER_NAME)
+        if (stage() == AFTER_NAME && (kind_before(i) == ')' || follows_method()))
             set_stage(RESULT_TYPE);
         break;
     case OPERATOR:
@@ -1454,6 +1468,29 @@ static int read_sign_token(int i)
         break;
     }
     return i;
+}
+
+static BracketUse use_of_level(void)
+{
+    switch (level()) {
+    case MEMBERS:
+        return CLASS_BODY;
+    case VARIANTS:
+        return ENUM_BODY;
+    case BLOCK:
+        return line.opens_function ? FUNCTION_BODY : OTHER_USE;
+    case VALUES:
+        return VALUE_LIST;
+    case ARGUMENTS:
+    case PARAMETERS:
+        return ARGUMENT_LIST;
+    case PARENS:
+        return EXPRESSION_PARENS;
+    case DECLARATOR:
+        return DECLARATOR_PARENS;
+    default:
+        return OTHER_USE;
+    }
 }
 
 static void read_statements(void)
@@ -1479,8 +1516,12 @@ static void read_statements(void)
             if (stage() != START || !declares(level()))
                 in_expression();
             break;
-        default:
+        default: {
+            bool is_asked = line.tokens[i].start == line.asked;
             i = read_sign_token(i);
+            if (is_asked)
+                line.answer = use_of_level();
+        }
         }
     }
     if (line.count > 0)
@@ -1497,6 +1538,7 @@ static void highlight(LineState *state, const char *text, int len, unsigned char
     line.styles = styles;
     line.cpp = cpp;
     line.count = 0;
+    line.answer = OTHER_USE;
     style(0, len, UI_TEXT);
     int at = 0;
     switch (line.state->inside) {
@@ -1528,12 +1570,23 @@ static void highlight(LineState *state, const char *text, int len, unsigned char
 
 void highlight_c(LineState *state, const char *text, int len, unsigned char *styles)
 {
+    line.asked = -1;
     highlight(state, text, len, styles, false);
 }
 
 void highlight_cpp(LineState *state, const char *text, int len, unsigned char *styles)
 {
+    line.asked = -1;
     highlight(state, text, len, styles, true);
+}
+
+BracketUse c_bracket_use(const LineState *before, const char *text, int len, bool is_cpp, int at)
+{
+    static unsigned char styles[MOST_OF_A_LINE];
+    LineState state = *before;
+    line.asked = at;
+    highlight(&state, text, len, styles, is_cpp);
+    return line.answer;
 }
 
 LineStart c_line_start(const CState *state)
@@ -1543,5 +1596,6 @@ LineStart c_line_start(const CState *state)
         .depth = depth,
         .in_code = state->inside == CODE && state->directive == NO_DIRECTIVE,
         .in_braces = depth > 0 && depth <= MAX_LEVELS && is_brace(state->levels[depth - 1]),
+        .in_directive = state->directive != NO_DIRECTIVE,
     };
 }

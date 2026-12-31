@@ -5,6 +5,7 @@
 #include "brackets.h"
 #include "commands.h"
 #include "objects.h"
+#include "program_objects.h"
 
 static Range to_matching_bracket(Range r)
 {
@@ -195,10 +196,26 @@ static Range pair_object(Range r)
     return range_facing(text_next(t, open), close, r);
 }
 
+static Range part_of_program(Range r)
+{
+    Document *doc = ed.view->doc;
+    if (!is_program(doc))
+        return r;
+    Span found = object_round(doc, range_cursor(&doc->text, r), object_key, with_around);
+    return found.from < 0 ? r : range_make(found.from, found.to);
+}
+
 static Range object_at(Range r)
 {
     Text *t = current_text();
     switch (object_key) {
+    case 'f':
+    case 't':
+    case 'a':
+    case 'c':
+    case 'T':
+    case 'e':
+        return part_of_program(r);
     case 'w':
         return object_word(t, r, false, with_around);
     case 'W':
@@ -250,6 +267,107 @@ void goto_next_paragraph(void)
 void goto_previous_paragraph(void)
 {
     move_repeatably(to_previous_paragraph);
+}
+
+static int part_key; // which part of a program to go to
+
+static Range to_part_of_program(Range r, Span (*find)(Document *doc, long pos, int kind), bool forward)
+{
+    Document *doc = ed.view->doc;
+    long cursor = range_cursor(&doc->text, r);
+    Span found = NO_SPAN;
+    for (long i = 0; i < ed.last_motion_count; i++) {
+        Span next = find(doc, cursor, part_key);
+        if (next.from < 0)
+            break;
+        found = next;
+        cursor = text_prev(&doc->text, found.to);
+    }
+    if (found.from < 0)
+        return r;
+    if (is_extending())
+        return range_make(r.anchor, found.to < r.anchor ? found.from : found.to);
+    return forward ? range_make(found.from, found.to) : range_make(found.to, found.from);
+}
+
+static Range to_next_part(Range r)
+{
+    return to_part_of_program(r, object_after, true);
+}
+
+static Range to_previous_part(Range r)
+{
+    return to_part_of_program(r, object_before, false);
+}
+
+static void goto_part(int key, Range (*move)(Range r))
+{
+    if (!is_program(ed.view->doc)) {
+        show_status("Syntax-tree is not available in current buffer");
+        return;
+    }
+    part_key = key;
+    move_repeatably(move);
+}
+
+void goto_next_function(void)
+{
+    goto_part('f', to_next_part);
+}
+
+void goto_next_class(void)
+{
+    goto_part('t', to_next_part);
+}
+
+void goto_next_argument(void)
+{
+    goto_part('a', to_next_part);
+}
+
+void goto_next_comment(void)
+{
+    goto_part('c', to_next_part);
+}
+
+void goto_next_test(void)
+{
+    goto_part('T', to_next_part);
+}
+
+void goto_next_entry(void)
+{
+    goto_part('e', to_next_part);
+}
+
+void goto_previous_function(void)
+{
+    goto_part('f', to_previous_part);
+}
+
+void goto_previous_class(void)
+{
+    goto_part('t', to_previous_part);
+}
+
+void goto_previous_argument(void)
+{
+    goto_part('a', to_previous_part);
+}
+
+void goto_previous_comment(void)
+{
+    goto_part('c', to_previous_part);
+}
+
+void goto_previous_test(void)
+{
+    goto_part('T', to_previous_part);
+}
+
+void goto_previous_entry(void)
+{
+    goto_part('e', to_previous_part);
 }
 
 static void add_empty_lines(bool below)

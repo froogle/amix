@@ -145,6 +145,18 @@ void select_around(void);
 void select_inside(void);
 void goto_next_paragraph(void);
 void goto_previous_paragraph(void);
+void goto_next_function(void);
+void goto_next_class(void);
+void goto_next_argument(void);
+void goto_next_comment(void);
+void goto_next_test(void);
+void goto_next_entry(void);
+void goto_previous_function(void);
+void goto_previous_class(void);
+void goto_previous_argument(void);
+void goto_previous_comment(void);
+void goto_previous_test(void);
+void goto_previous_entry(void);
 void add_line_above(void);
 void add_line_below(void);
 

@@ -19,6 +19,8 @@ extern const unsigned char brackets[]; // the BRACKET_KINDS pairs, one after ano
 bool is_opening(int c);
 bool is_bracket(int c);
 
+bool is_program(const Document *doc);
+
 typedef enum { CODE_TEXT, CODE_BRACKET, IN_STRING, IN_COMMENT } Part;
 
 // It keeps the line it is on, as going from one to the next takes work.
@@ -39,5 +41,31 @@ Part part_at(Reader *reader, long pos);
 long match_in_code(Reader *reader, long pos);
 // The bracket that closes the innermost pair round pos.
 long closing_bracket_after(Reader *reader, long pos);
+
+// ---- Steps from one piece of code to the next
+
+// The first place from pos up to `end` with something in it, or -1. That may be
+// a comment, or a comment is a blank too.
+long next_solid(Reader *reader, long pos, long end);
+long next_code(Reader *reader, long pos, long end);
+// The last code at or before pos, or -1.
+long code_before(Reader *reader, long pos);
+// Just after the last thing that isn't a blank in from..to.
+long trim_end(const Text *t, long from, long to);
+
+typedef struct {
+    long from, to;
+} Span;
+
+// The comment that pos is in.
+Span comment_at(Reader *reader, long pos);
+
+// Whether exactly this word starts at pos.
+bool is_word_at(const Text *t, long pos, const char *word);
+long word_start(const Text *t, long pos);
+long word_end(const Text *t, long pos);
+// The style of the character there.
+int style_at(Reader *reader, long pos);
+bool is_keyword_at(Reader *reader, long pos);
 
 #endif

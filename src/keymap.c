@@ -35,12 +35,24 @@ static const Binding match_bindings[] = {
 static const Keymap match_menu = KEYMAP("Match", match_bindings);
 
 static const Binding left_bracket_bindings[] = {
+    {'f', goto_previous_function, "Goto previous function", 0},
+    {'t', goto_previous_class, "Goto previous type definition", 0},
+    {'a', goto_previous_argument, "Goto previous parameter", 0},
+    {'c', goto_previous_comment, "Goto previous comment", 0},
+    {'T', goto_previous_test, "Goto previous test", 0},
+    {'e', goto_previous_entry, "Goto previous pairing", 0},
     {'p', goto_previous_paragraph, "Goto previous paragraph", 0},
     {' ', add_line_above, "Add newline above", 0},
 };
 static const Keymap left_bracket_menu = KEYMAP("Left bracket", left_bracket_bindings);
 
 static const Binding right_bracket_bindings[] = {
+    {'f', goto_next_function, "Goto next function", 0},
+    {'t', goto_next_class, "Goto next type definition", 0},
+    {'a', goto_next_argument, "Goto next parameter", 0},
+    {'c', goto_next_comment, "Goto next comment", 0},
+    {'T', goto_next_test, "Goto next test", 0},
+    {'e', goto_next_entry, "Goto next pairing", 0},
     {'p', goto_next_paragraph, "Goto next paragraph", 0},
     {' ', add_line_below, "Add newline below", 0},
 };
