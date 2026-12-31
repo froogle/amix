@@ -1,0 +1,378 @@
+@DATABASE amix.guide
+@$VER: amix.guide 1.0 (31.12.2026)
+@INDEX Main
+@NODE Main "amix"
+
+  @{b}amix@{ub} is the Helix editor for AmigaOS 3.x: select
+  first, then act.
+
+    @{" Starting           " LINK Start}
+    @{" Moving             " LINK Moving}
+    @{" Selecting          " LINK Selecting}
+    @{" Changing text      " LINK Changing}
+    @{" Finding            " LINK Finding}
+    @{" In a program       " LINK Programs}
+    @{" Files and windows  " LINK Files}
+    @{" Shell commands     " LINK Shell}
+    @{" Typed commands     " LINK Typed}
+    @{" Settings, themes   " LINK Settings}
+    @{" Unlike Helix       " LINK Unlike}
+    @{" Good to know       " LINK Limits}
+
+  New to it? Type  :tutor  in amix and try the keys as you
+  read.
+
+  How keys are written here:  C-a  is Ctrl and a,  A-a  is
+  Alt and a.
+@ENDNODE
+@NODE Start "Starting"
+
+  In the Shell:
+
+    amix                 an empty buffer
+    amix work/a.c b.c    these files; C-w w, gn and gp go
+                         between them
+
+  amix opens a window on Workbench. Make it any size you
+  like. It can be the tool of a file's icon too:  C:amix
+
+  There are three modes, named at the bottom left:
+
+    NOR   keys are commands. Esc always gets you back here.
+    INS   keys are text. i starts it.
+    SEL   moves make the selection longer. v starts and ends
+          it.
+
+  After g, m, z, Space, [ ] and C-w a box shows what can
+  follow, if you wait. Space ? lists every command with its
+  keys.
+
+  @{b}The keyboard@{ub}
+
+    Shift and an arrow    Page Up, Page Down, Home, End
+    C-[                   the same as Esc
+    Alt                   Helix's Alt, unless your keymap
+                          needs it for a sign such as [ or
+                          {. While you type text it gives
+                          the letters of your keymap.
+
+  @{b}The mouse@{ub}
+
+    Click to go there, drag to select, Alt and click for one
+    more cursor.
+    The wheel scrolls. The close gadget leaves, unless
+    something isn't saved.
+@ENDNODE
+@NODE Moving "Moving"
+
+    h j k l   left, down, up, right. The arrows do the same.
+    w b e     next word, back a word, end of the word
+    W B E     the same, where only blanks end a word
+    f t F T   and a letter: to it, just before it, and the
+              same backwards
+    A-.       that again
+    gg ge     start of the file, last line. 20gg goes to
+              line 20.
+    gh gl gs  start of the line, end, first that isn't a
+              blank
+    gt gc gb  top, middle and bottom of the window
+    gw        labels on all words: type the two letters of
+              one
+    C-u C-d   half a page up, down
+    C-b C-f   a page up, down
+    [p ]p     paragraph before, after
+    C-o C-i   back to where you were, and forward
+    C-s       remember this place for C-o
+    g.        where you last changed something
+    zz zt zb  put the line in the middle, at the top, at the
+              bottom
+    Z         stay in that menu until Esc
+
+  A number before a key does it that many times:  5j
+@ENDNODE
+@NODE Selecting "Selecting"
+
+  Every move selects what it goes over. These do more:
+
+    v         select mode: moves make the selection longer
+    x         the line, and each time one more
+    X A-x     make the selection whole lines, or leave out
+              half ones
+    %         everything
+    ;         only the cursor
+    A-; A-:   cursor at the other end, cursor at the end
+    _         leave out blanks at both ends
+
+  @{b}Several at once@{ub}
+
+    C A-C     a cursor on the next line, on the one before
+    s         select all that match a pattern, inside the
+              selection
+    S         split the selection where a pattern matches
+    A-s       split it into lines
+    K A-K     keep those that match a pattern, drop those
+    , A-,     keep only the main one, drop the main one
+    ( )       make another the main one
+    A-- A-_   join all to one, join those that touch
+    &         line them up in a column
+    A-( A-)   pass their texts round
+
+  @{b}What is round the cursor@{ub}
+
+    mi and ma, then one of these. ma takes what is round it
+    as well.
+
+    w W p     word, long word, paragraph
+    ( [ < " ' and such, or m for the nearest pair
+    f t a     function, class or type, argument
+    c T e     comment, test, entry of a list
+              (these six in C, C++ and Python)
+
+    mm        to the matching bracket
+    ms(       put ( ) round it
+    mr([      make the ( ) round it [ ]
+    md(       take the ( ) away
+@ENDNODE
+@NODE Changing "Changing text"
+
+    i a       type before, after the selection
+    I A       type at the start, end of the line
+    o O       a new line below, above
+    d c       delete, delete and type
+    A-d A-c   the same, without keeping what is deleted
+    y p P     copy, put after, put before
+    R         put what was copied in place of the selection
+    r         and a letter: make every letter that one
+    ~ ` A-`   other case, small letters, capitals
+    J         join lines
+    > <       more or less indent
+    C-a C-x   add one to the number, take one off
+    .         do the last insert again
+    u U       undo, redo
+    A-u A-U   back and forward through all changes it still
+              has
+    Q q       record keys until the next Q, play them
+    "         and a letter: use that register for the next
+              y, d or p
+
+  @{b}Other programs@{ub}
+
+    Space y   copy to the Amiga's clipboard. Space Y only
+              the main one.
+    Space p   put in what is there. Space P before, Space R
+              in place of.
+@ENDNODE
+@NODE Finding "Finding"
+
+    / ?       look for a pattern, forward or back
+    n N       the next, the one before
+    *         look for what is selected. A-* without whole
+              words.
+    Space /   look in all files from this folder down
+
+  Small letters find big ones too, unless there is a big one
+  in the pattern.
+
+  @{b}Patterns@{ub}
+
+    .             any letter
+    \\d \\w \\s      digit, letter of a word, blank
+    [a-z] [^a-z]  one of these, none of these
+    * + ? {2,4}   how often; with a ? after it, as few as
+                  can be
+    ^ $ \\b        start and end of a line, edge of a word
+    (a|b)         one or the other
+    (?i)          big and small are the same
+
+  Enter in a list opens the item, C-s and C-v open it in a
+  split. Esc closes.
+@ENDNODE
+@NODE Programs "In a program"
+
+  amix knows C, C++ and Python by the name of the file. If
+  it guesses wrong: :set-language c
+
+    C-c        make lines a comment, or not. Space c does
+               the same.
+    Space C    a block comment
+    ]f [f      next function, the one before
+    ]t [t      class or type
+    ]a [a      argument
+    ]c [c      comment
+    ]T [T      test
+    ]e [e      entry of a list
+    Space s    list the functions and classes of this file
+    gf         open the file named under the cursor
+
+  Colours come first for what you see, and for the rest
+  while you do nothing. Lines over 2,000 characters stay
+  plain.
+@ENDNODE
+@NODE Files "Files and windows"
+
+    Space f    pick a file, from the current folder down
+    Space e    go through folders. Space E starts at this
+               file's.
+    Space b    pick an open buffer
+    Space j    places you were at
+    Space '    the last list again
+    gn gp ga   next buffer, the one before, the one you came
+               from
+
+  In a list, type a part of the name. The arrows, C-n and
+  C-p go through it.
+
+  @{b}Splits@{ub}
+
+    C-w v  C-w s    side by side, above each other
+    C-w w           go to the next. C-w h j k l go that way.
+    C-w H J K L     swap with the one there
+    C-w t           side by side becomes above each other,
+                    and back
+    C-w q  C-w o    close this one, close the others
+    C-w f  C-w F    open the file named under the cursor
+                    in one
+    C-w n           and v or s: a split with a new buffer
+@ENDNODE
+@NODE Shell "Shell commands"
+
+    |      put the selection through a command
+    A-|    give it to a command, and leave the text alone
+    ! A-!  put in what a command says, before or after
+    $      keep the selections for which a command returns 0
+    :sh    run a command and show what it says
+
+  The command gets the selection as its input. Esc stops it.
+  When it fails (return code 10 or more) the text isn't
+  changed. AmigaDOS has no pipes, and takes 500 characters
+  at most.
+@ENDNODE
+@NODE Typed "Typed commands"
+
+  Type : and the name. Tab completes names of commands,
+  files and more. A ! after some of them does it anyway:
+  :q! leaves without saving, :w! writes over a file that
+  another program changed.
+
+  @{b}Files@{ub}
+    :w :write           save. With a name: as that file.
+    :q :quit            close this window
+    :wq :write-quit     both
+    :wa :write-all  :qa :quit-all  :wqa :write-quit-all
+    :u :update          save if it changed
+    :wbc :write-buffer-close
+    :o :open            open files. a.c:12 opens at line 12.
+    :n :new             a new buffer
+    :bc :buffer-close   close it
+    :bco :buffer-close-others   :bca :buffer-close-all
+    :bn :buffer-next    :bp :buffer-previous
+    :rl :reload         read it again from disk
+    :rla :reload-all    the same for all
+    :mv :move           give the file another name or place
+    :r :read            put a file in here
+    :vs :vsplit  :vnew :vsplit-new   side by side
+    :hs :hsplit  :hnew :hsplit-new   above each other
+    :cd :change-current-directory    :pwd :show-directory
+
+  @{b}Text@{ub}
+    :g :goto            a line
+    :earlier :later     that many steps through all changes
+    :sort               the selections. -r backwards, -i
+                        ignores case.
+    :reflow             break lines at text-width, or at the
+                        width you give
+    :indent-style       t for tabs, or a number of blanks
+    :line-ending        lf or crlf
+    :set-language       c, cpp, python or text
+    :character-info     what is under the cursor
+    :yank-join          copy all selections as one
+    :clipboard-yank  :clipboard-yank-join
+    :clipboard-paste-after  :clipboard-paste-before
+    :clipboard-paste-replace
+    :clear-register     one, or all
+
+  @{b}Shell@{ub}
+    :sh :run-shell-command   :pipe  :pipe-to
+    :insert-output  :append-output
+
+  @{b}amix@{ub}
+    :tutor              try the keys
+    :theme              change the colours for now
+    :set-option  :get-option  :toggle-option
+                        a @{"setting" LINK Settings}, for now
+    :config-open  :config-reload
+    :echo               say something at the bottom
+@ENDNODE
+@NODE Settings "Settings and themes"
+
+  They are in ENVARC:amix/config.toml:  :config-open  opens
+  it, and :config-reload  uses what you changed. It has the
+  format of Helix, so you can copy your own from another
+  machine. amix names the first thing it doesn't know, and
+  counts the rest.
+
+    theme                  default, codecraft, amix-light...
+    [editor]
+    line-number            "absolute" or "relative"
+    scrolloff              lines in sight round the cursor
+    scroll-lines           lines for a step of the wheel
+    text-width             for :reflow
+    auto-pairs             type the ) with the (
+    continue-comments      Return in a comment goes on
+    insert-final-newline   end the last line when saving
+    [editor.search]
+    smart-case             small letters also find big ones
+    wrap-around            go on from the top
+    [editor.soft-wrap]
+    enable                 show long lines on several rows
+
+  For now only:  :set-option soft-wrap.enable true
+
+  @{b}Themes@{ub}
+
+  Put theme files of Helix in ENVARC:amix/themes/ and use
+  their name without .toml. amix shares colours with
+  Workbench and never changes them. With only 4 or 8 colours
+  it takes the nearest, so a screen with more looks better.
+@ENDNODE
+@NODE Unlike "Unlike Helix"
+
+  @{b}Not there@{ub}
+    - language servers, the debugger and git
+    - other languages than C, C++ and Python
+    - keys of your own
+    - the keys that walk through a syntax tree (A-o A-i A-n
+      A-p A-a A-I A-e A-b), = and :format
+    - going back in time by minutes: :earlier takes steps
+
+  @{b}Other than in Helix@{ub}
+    - Lists take the whole window. Space f and Space / don't
+      look at .gitignore, and leave out icons, packed files,
+      disk images and names with a dot in front.
+    - "+ and "* are both the Amiga's clipboard.
+    - :move never writes over a file.
+    - A shell command that fails never changes the text.
+    - Patterns have no \\p{..}, no (?x), and no sets inside
+      [ ].
+    - Italics are drawn upright.
+@ENDNODE
+@NODE Limits "Good to know"
+
+    - Text is shown as Latin-1. A file in UTF-8 shows two
+      signs for each accented letter, but what you don't
+      touch is saved as it was.
+    - A file is saved beside the old one first, so a full
+      disk or a crash doesn't cost you both. The disk needs
+      room for the two.
+    - Links are followed when saving. A file with a hard
+      link is cut loose from it: the other name keeps the
+      old text.
+    - amix won't save over a file that another program
+      changed. :w! does.
+    - How much can be undone depends on the free memory at
+      the start.
+    - With 1 MB, close other programs before you open a
+      large file.
+    - Started by an icon, amix finds only shell commands
+      that are in C:
+@ENDNODE

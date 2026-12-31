@@ -1,0 +1,31 @@
+amix 1.0 - the Helix editor for AmigaOS 3.x
+
+A text editor with Helix's keys: select first, then act, with as many cursors
+as you like. It colours C, C++ and Python, and opens a window on Workbench.
+It needs AmigaOS 3.0 or later, any processor from the 68000 up, and 1 MB.
+
+To install it, type in the Shell, in the drawer where amix.lha is (on a hard
+disk, or in RAM: with 2 MB or more):
+
+    lha x amix.lha
+    cd amix
+    Execute Install-amix
+
+With 1 MB, leave amix before you unpack a newer one: LhA can crash when memory
+is short.
+
+This puts these in place:
+
+    C:amix                     the program
+    ENVARC:amix/config.toml    your settings; kept if you had them already
+    HELP:amix.guide            the guide
+
+Afterwards the unpacked drawer isn't needed any more:
+
+    cd /
+    Delete amix ALL
+
+Start it with  amix  or  amix <file>  and type  :tutor  to learn the keys.
+The guide has the rest:  SYS:Utilities/MultiView HELP:amix.guide
+
+To remove amix, delete those three and the drawer ENVARC:amix.

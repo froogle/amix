@@ -1,0 +1,59 @@
+# A light theme that comes with amix.
+"attribute" = "brown"
+"comment" = { fg = "grey", modifiers = ["italic"] }
+"constant" = "teal"
+"constant.numeric" = "teal"
+"constant.character.escape" = "orange"
+"constructor" = "brown"
+"function" = "blue"
+"keyword" = { fg = "purple", modifiers = ["bold"] }
+"keyword.directive" = "red"
+"keyword.operator" = "purple"
+"label" = "orange"
+"markup.link.url" = { fg = "blue", modifiers = ["underlined"] }
+"namespace" = "brown"
+"operator" = "ink"
+"punctuation" = "slate"
+"string" = "green"
+"tag" = "red"
+"type" = "brown"
+"variable" = "ink"
+"variable.builtin" = "red"
+"variable.parameter" = "rust"
+"variable.other.member" = "ink"
+
+"error" = "red"
+"warning" = "orange"
+"info" = "blue"
+"hint" = "grey"
+
+"ui.background" = { bg = "paper" }
+"ui.text" = "ink"
+"ui.linenr" = "grey"
+"ui.linenr.selected" = { fg = "ink", modifiers = ["bold"] }
+"ui.selection" = { bg = "sky" }
+"ui.selection.primary" = { bg = "sky" }
+"ui.cursor" = { fg = "paper", bg = "slate" }
+"ui.cursor.primary" = { fg = "paper", bg = "ink" }
+"ui.cursor.primary.insert" = { fg = "paper", bg = "green" }
+"ui.cursor.primary.select" = { fg = "paper", bg = "purple" }
+"ui.statusline" = { fg = "ink", bg = "mist" }
+"ui.statusline.inactive" = { fg = "grey", bg = "mist" }
+"ui.window" = "grey"
+"ui.virtual" = "grey"
+
+[palette]
+paper = "#faf8f2"
+mist = "#e2ded2"
+sky = "#bcd6f0"
+ink = "#24262e"
+slate = "#565b6b"
+grey = "#7d8088"
+red = "#b3261e"
+rust = "#9a4a1c"
+orange = "#a85a00"
+brown = "#7a5a00"
+green = "#2f6f2a"
+teal = "#0b6e70"
+blue = "#1d55b0"
+purple = "#7b2d95"

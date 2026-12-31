@@ -1,0 +1,22 @@
+# Settings of amix, in the format of Helix. A config.toml of Helix can be put
+# here instead: amix says so when it doesn't know something in it.
+# After a change, type  :config-reload  in amix.
+
+# default, codecraft, amix-light, or a file of Helix's in ENVARC:amix/themes/
+theme = "default"
+
+[editor]
+line-number = "absolute"      # or "relative": how far each line is from yours
+scrolloff = 5                 # lines kept in sight above and below the cursor
+scroll-lines = 3              # lines for one step of the mouse wheel
+text-width = 80               # for :reflow
+auto-pairs = true             # type the ) with the (, and so on
+continue-comments = true      # Return in a comment starts another
+insert-final-newline = true   # when saving, end the last line if it isn't
+
+[editor.search]
+smart-case = true             # small letters also find big ones
+wrap-around = true            # go on from the top after the end
+
+[editor.soft-wrap]
+enable = false                # show long lines on several rows

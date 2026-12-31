@@ -1,0 +1,157 @@
+# Codecraft: Helix theme taken from the Herdr app's World-of-Codecraft look
+# (themes/World-of-Codecraft.json): warm parchment on dark leather, gold accents.
+
+# Syntax
+"attribute" = "yellow"
+"type" = "yellow"
+"type.builtin" = { fg = "yellow", modifiers = ["italic"] }
+"type.enum.variant" = "cyan"
+"constructor" = "gold"
+"constant" = "orange"
+"constant.builtin" = { fg = "orange", modifiers = ["bold"] }
+"constant.character" = "cyan"
+"constant.character.escape" = "bright-cyan"
+"constant.numeric" = "orange"
+"string" = "green"
+"string.regexp" = "bright-cyan"
+"string.special" = "cyan"
+"string.special.url" = { fg = "blue", modifiers = ["underlined"] }
+"comment" = { fg = "comment", modifiers = ["italic"] }
+"comment.block.documentation" = { fg = "dim", modifiers = ["italic"] }
+"variable" = "fg"
+"variable.builtin" = { fg = "red", modifiers = ["italic"] }
+"variable.parameter" = { fg = "bright-red" }
+"variable.other.member" = "muted"
+"label" = "purple"
+"punctuation" = "dim"
+"punctuation.delimiter" = "dim"
+"punctuation.bracket" = "muted"
+"punctuation.special" = "gold"
+"keyword" = { fg = "purple" }
+"keyword.control" = { fg = "purple", modifiers = ["italic"] }
+"keyword.control.import" = "red"
+"keyword.directive" = "red"
+"keyword.function" = "purple"
+"keyword.storage" = "purple"
+"keyword.operator" = "gold"
+"operator" = "gold"
+"function" = "blue"
+"function.builtin" = "bright-blue"
+"function.macro" = "cyan"
+"function.special" = "cyan"
+"tag" = "red"
+"namespace" = { fg = "yellow", modifiers = ["italic"] }
+"special" = "gold"
+
+# Markup
+"markup.heading" = { fg = "gold", modifiers = ["bold"] }
+"markup.heading.1" = { fg = "gold", modifiers = ["bold"] }
+"markup.heading.2" = { fg = "yellow", modifiers = ["bold"] }
+"markup.heading.3" = { fg = "orange", modifiers = ["bold"] }
+"markup.list" = "red"
+"markup.bold" = { fg = "bright-fg", modifiers = ["bold"] }
+"markup.italic" = { fg = "bright-fg", modifiers = ["italic"] }
+"markup.strikethrough" = { modifiers = ["crossed_out"] }
+"markup.link.url" = { fg = "blue", modifiers = ["underlined"] }
+"markup.link.text" = "purple"
+"markup.quote" = { fg = "dim", modifiers = ["italic"] }
+"markup.raw" = "green"
+
+# Diff / VCS
+"diff.plus" = "green"
+"diff.minus" = "red"
+"diff.delta" = "yellow"
+"diff.delta.moved" = "blue"
+
+# Diagnostics
+"error" = "blocked"
+"warning" = "yellow"
+"info" = "blue"
+"hint" = "cyan"
+"diagnostic.error" = { underline = { color = "blocked", style = "curl" } }
+"diagnostic.warning" = { underline = { color = "yellow", style = "curl" } }
+"diagnostic.info" = { underline = { color = "blue", style = "curl" } }
+"diagnostic.hint" = { underline = { color = "cyan", style = "curl" } }
+"diagnostic.unnecessary" = { modifiers = ["dim"] }
+"diagnostic.deprecated" = { modifiers = ["crossed_out"] }
+
+# Interface
+"ui.background" = { bg = "bg" }
+"ui.background.separator" = { fg = "border" }
+"ui.text" = "fg"
+"ui.text.focus" = { fg = "gold", modifiers = ["bold"] }
+"ui.text.inactive" = "dim"
+"ui.text.info" = "muted"
+"ui.text.directory" = "blue"
+"ui.linenr" = "comment"
+"ui.linenr.selected" = { fg = "gold", modifiers = ["bold"] }
+"ui.gutter" = { bg = "bg" }
+"ui.cursor" = { fg = "bg", bg = "muted" }
+"ui.cursor.primary" = { fg = "ink", bg = "gold" }
+"ui.cursor.match" = { fg = "gold", bg = "raised", modifiers = ["bold"] }
+"ui.cursor.insert" = { fg = "ink", bg = "working" }
+"ui.cursor.select" = { fg = "ink", bg = "purple" }
+"ui.cursorline.primary" = { bg = "surface" }
+"ui.cursorcolumn.primary" = { bg = "surface" }
+"ui.selection" = { bg = "selection" }
+"ui.selection.primary" = { bg = "selected" }
+"ui.highlight" = { bg = "raised" }
+"ui.statusline" = { fg = "muted", bg = "chrome" }
+"ui.statusline.inactive" = { fg = "dim", bg = "canvas" }
+"ui.statusline.normal" = { fg = "ink", bg = "gold", modifiers = ["bold"] }
+"ui.statusline.insert" = { fg = "ink", bg = "working", modifiers = ["bold"] }
+"ui.statusline.select" = { fg = "ink", bg = "purple", modifiers = ["bold"] }
+"ui.statusline.separator" = "border"
+"ui.bufferline" = { fg = "dim", bg = "canvas" }
+"ui.bufferline.active" = { fg = "gold", bg = "surface", modifiers = ["bold"] }
+"ui.bufferline.background" = { bg = "canvas" }
+"ui.popup" = { fg = "fg", bg = "popover" }
+"ui.popup.info" = { fg = "fg", bg = "popover" }
+"ui.window" = { fg = "border" }
+"ui.help" = { fg = "fg", bg = "popover" }
+"ui.menu" = { fg = "fg", bg = "popover" }
+"ui.menu.selected" = { fg = "ink", bg = "gold" }
+"ui.menu.scroll" = { fg = "border", bg = "raised" }
+"ui.picker.header" = { fg = "gold", modifiers = ["bold"] }
+"ui.picker.header.column" = { fg = "muted" }
+"ui.picker.header.column.active" = { fg = "gold", modifiers = ["bold", "underlined"] }
+"ui.virtual" = "selected"
+"ui.virtual.whitespace" = "raised"
+"ui.virtual.indent-guide" = "raised"
+"ui.virtual.ruler" = { bg = "surface" }
+"ui.virtual.inlay-hint" = { fg = "dim", modifiers = ["italic"] }
+"ui.virtual.jump-label" = { fg = "blocked", modifiers = ["bold"] }
+"ui.virtual.wrap" = "border"
+
+[palette]
+# panel colours
+bg = "#1a1411"
+canvas = "#120c0e"
+chrome = "#1d1410"
+surface = "#1e1720"
+popover = "#241b28"
+raised = "#2c2232"
+selected = "#43334f"
+selection = "#4a3542"
+border = "#8a6334"
+ink = "#1a0f0a"
+# text
+fg = "#ecdfc0"
+bright-fg = "#fbf3de"
+muted = "#cdb98f"
+dim = "#9a8a72"
+comment = "#7d6d5d"
+# accents (terminal ANSI colours)
+gold = "#f2c25a"
+orange = "#e39a4f"
+red = "#dc6450"
+bright-red = "#f28470"
+green = "#93c060"
+yellow = "#e8b84c"
+blue = "#74a2d8"
+bright-blue = "#9cc1f0"
+purple = "#bc8ee2"
+cyan = "#68c4b2"
+bright-cyan = "#90e0cf"
+working = "#6fdc78"
+blocked = "#ff6a52"

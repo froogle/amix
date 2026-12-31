@@ -1,3 +1,4 @@
 build/
 dist/
 *.rom
+__pycache__/

@@ -1,0 +1,85 @@
+; Puts amix, its guide and first settings where AmigaOS looks for them.
+; In the Shell, in the drawer this is in:    Execute Install-amix
+; Do that again to put in a newer amix. Your own settings are kept.
+
+FailAt 21
+
+Version >NIL: graphics.library 39
+If WARN
+  Echo "amix needs AmigaOS 3.0 or later. Nothing was changed."
+  Quit 20
+EndIf
+
+If EXISTS amix
+  If EXISTS amix.guide
+    If EXISTS config.toml
+      Skip found
+    EndIf
+  EndIf
+EndIf
+Echo "Go to the drawer with amix, amix.guide and config.toml first, with CD."
+Echo "Nothing was changed."
+Quit 20
+Lab found
+
+; Beside the old one first: when the disk is full, that one is still there.
+Copy amix C:amix-new
+If WARN
+  Delete >NIL: C:amix-new
+  Echo "amix could not be copied to C:. What was there hasn't changed."
+  Quit 20
+EndIf
+Protect C:amix-new RWED
+If EXISTS C:amix
+  Delete C:amix
+  If WARN
+    Delete >NIL: C:amix-new
+    Echo "The old C:amix could not be deleted, so it is still there."
+    Quit 20
+  EndIf
+EndIf
+Rename C:amix-new C:amix
+If WARN
+  Echo "The new amix is in C: as amix-new. Please rename it to amix."
+  Quit 20
+EndIf
+Echo "The program:   C:amix"
+
+; Without the Assigns, AmigaDOS would ask for disks with these names.
+Assign >NIL: ENVARC: EXISTS
+If WARN
+  Echo "The settings:  not installed, as there is no ENVARC:. amix works without."
+Else
+  If EXISTS ENVARC:amix/config.toml
+    Echo "The settings:  ENVARC:amix/config.toml, kept as you had them"
+  Else
+    If NOT EXISTS ENVARC:amix
+      MakeDir ENVARC:amix
+    EndIf
+    Copy config.toml ENVARC:amix/config.toml
+    If WARN
+      Delete >NIL: ENVARC:amix/config.toml
+      Echo "The settings:  could not be copied. amix works without."
+    Else
+      Echo "The settings:  ENVARC:amix/config.toml"
+    EndIf
+  EndIf
+EndIf
+
+Assign >NIL: HELP: EXISTS
+If NOT WARN
+  If EXISTS HELP:
+    Copy amix.guide HELP:amix.guide
+    If NOT WARN
+      Echo "The guide:     HELP:amix.guide"
+      Skip done
+    EndIf
+  EndIf
+EndIf
+Echo "The guide:     not installed, as HELP: can't be used."
+Echo "               Keep amix.guide from this drawer where you like."
+Lab done
+
+Echo ""
+Echo "amix is ready. Type:  amix"
+Echo "New to it? Type :tutor in amix, and press Return."
