@@ -1,5 +1,5 @@
 // The platform on Linux, for tests.
-#include "platform_host.h"
+#include "platform.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -9,8 +9,6 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-long platform_fail_at;
-long platform_fail_count = 1;
 static char problem[200];
 
 const char *platform_problem(void)
@@ -27,23 +25,6 @@ static bool failed(const char *why)
 static bool worked(bool ok)
 {
     return ok || failed(strerror(errno));
-}
-
-// Counts one step of saving, and says whether it is the one to fail.
-static bool made_to_fail(void)
-{
-    if (platform_fail_at <= 0)
-        return false;
-    if (platform_fail_at > 1) {
-        platform_fail_at--;
-        return false;
-    }
-    if (--platform_fail_count == 0) {
-        platform_fail_at = 0;
-        platform_fail_count = 1;
-    }
-    failed("made to fail");
-    return true;
 }
 
 bool platform_file_info(const char *path, FileInfo *info)
@@ -121,8 +102,6 @@ PlatformFile *platform_open(const char *path)
 
 PlatformFile *platform_create(const char *path)
 {
-    if (made_to_fail())
-        return NULL;
     FILE *file = fopen(path, "wb");
     worked(file != NULL);
     return (PlatformFile *)file;
@@ -136,31 +115,26 @@ long platform_read(PlatformFile *file, void *to, long len)
 
 bool platform_write(PlatformFile *file, const void *from, long len)
 {
-    if (made_to_fail()) {
-        fwrite(from, 1, len / 2, (FILE *)file);
-        return false;
-    }
     return worked(fwrite(from, 1, len, (FILE *)file) == (size_t)len);
 }
 
 bool platform_close(PlatformFile *file)
 {
-    bool closed = fclose((FILE *)file) == 0;
-    return worked(closed) && !made_to_fail();
+    return worked(fclose((FILE *)file) == 0);
 }
 
 bool platform_rename(const char *from, const char *to)
 {
-    return !made_to_fail() && worked(rename(from, to) == 0);
+    return worked(rename(from, to) == 0);
 }
 
 bool platform_delete(const char *path)
 {
-    return !made_to_fail() && worked(unlink(path) == 0);
+    return worked(unlink(path) == 0);
 }
 
 bool platform_copy_details(const char *from, const char *to)
 {
     struct stat st;
-    return !made_to_fail() && worked(stat(from, &st) == 0 && chmod(to, st.st_mode) == 0);
+    return worked(stat(from, &st) == 0 && chmod(to, st.st_mode) == 0);
 }

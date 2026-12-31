@@ -1,13 +1,11 @@
 // Opening and saving files. Everything happens in build/files.
-#include <dirent.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 #include "buffers.h"
+#include "disk.h"
+#include "failing.h"
 #include "files.h"
-#include "host/platform_host.h"
 #include "splits.h"
 #include "typing.h"
 
@@ -31,33 +29,9 @@ static bool file_holds(const char *path, const char *data, long len)
     return got_len == len && memcmp(got, data, len) == 0;
 }
 
-static int count_files(void)
-{
-    int count = 0;
-    DIR *dir = opendir(FOLDER);
-    for (struct dirent *entry; (entry = readdir(dir));)
-        count += entry->d_name[0] != '.';
-    closedir(dir);
-    return count;
-}
-
-static void empty_folder(void)
-{
-    mkdir("build", 0777);
-    mkdir(FOLDER, 0777);
-    DIR *dir = opendir(FOLDER);
-    for (struct dirent *entry; (entry = readdir(dir));) {
-        char path[400];
-        snprintf(path, sizeof path, FOLDER "/%s", entry->d_name);
-        if (entry->d_name[0] != '.')
-            remove(path);
-    }
-    closedir(dir);
-}
-
 static void start(void)
 {
-    empty_folder();
+    disk_empty_folder(FOLDER);
     editor_init(80, 25);
 }
 
@@ -78,7 +52,7 @@ static void files_come_back_byte_for_byte(void)
     check(save_document(ed.view->doc, NULL, false));
     check(file_holds(FOLDER "/odd.txt", odd, sizeof odd - 1));
     check_text(buf_string(&ed.status), "'build/files/odd.txt' written, 6L 38B");
-    check(count_files() == 1);
+    check(disk_count_files(FOLDER) == 1);
     editor_free();
 }
 
@@ -93,7 +67,7 @@ static void a_new_file(void)
     check(save_document(ed.view->doc, NULL, false));
     check(file_holds(FOLDER "/new.c", "hello", 5));
     check(!document_is_modified(ed.view->doc));
-    check(count_files() == 1);
+    check(disk_count_files(FOLDER) == 1);
     editor_free();
 }
 
@@ -127,17 +101,19 @@ static void one_file_with_three_names(void)
 {
     start();
     put_file(FOLDER "/a", "text", 4);
-    check(symlink("a", FOLDER "/b") == 0);
+    bool linked = disk_link(FOLDER "/a", FOLDER "/b");
     Document *doc = open_document(FOLDER "/a");
-    check(doc && open_document(FOLDER "/b") == doc);
-    check(open_document(FOLDER "/../files/a") == doc);
+    char roundabout[60];
+    snprintf(roundabout, sizeof roundabout, "%s%sfiles/a", FOLDER, disk_up);
+    check(doc && open_document(roundabout) == doc);
+    check(!linked || open_document(FOLDER "/b") == doc);
     Document *unsaved = open_document(FOLDER "/not-yet");
     check(unsaved && unsaved != doc && open_document(FOLDER "/not-yet") == unsaved);
     // Saving goes through the link to the real file.
-    show_document(open_document(FOLDER "/b"));
+    show_document(doc);
     press("d");
     check(save_document(doc, NULL, false));
-    check(file_holds(FOLDER "/a", "ext", 3) && file_holds(FOLDER "/b", "ext", 3));
+    check(file_holds(FOLDER "/a", "ext", 3) && (!linked || file_holds(FOLDER "/b", "ext", 3)));
     editor_free();
 }
 
@@ -149,7 +125,7 @@ static void what_cannot_be_opened(void)
     check(!open_document(FOLDER "/no/such/folder"));
     check(ed.status_is_error);
     put_file(FOLDER "/secret", "x", 1);
-    chmod(FOLDER "/secret", 0);
+    disk_protect(FOLDER "/secret", CANNOT_READ);
     check(!open_document(FOLDER "/secret"));
     check(ed.status_is_error);
     check(ed.documents && !ed.documents->next);
@@ -192,15 +168,14 @@ static void protected_files(void)
 {
     start();
     put_file(FOLDER "/a", "keep", 4);
-    chmod(FOLDER "/a", 0555);
+    disk_protect(FOLDER "/a", CANNOT_WRITE);
     open_and_show(FOLDER "/a");
     press("d");
     check(!save_document(ed.view->doc, NULL, true));
     check(file_holds(FOLDER "/a", "keep", 4));
-    chmod(FOLDER "/a", 0751);
+    disk_protect(FOLDER "/a", UNUSUAL);
     check(save_document(ed.view->doc, NULL, true));
-    struct stat st;
-    check(stat(FOLDER "/a", &st) == 0 && (st.st_mode & 0777) == 0751);
+    check(disk_is_unusual(FOLDER "/a"));
     editor_free();
 }
 
@@ -221,7 +196,7 @@ static void every_step_of_saving_failing(void)
         check(document_is_modified(ed.view->doc) == !saved);
         check(ed.status_is_error == failed);
         // Only the last step, throwing the old file away, can leave one behind.
-        check(count_files() == (failed && saved ? 2 : 1));
+        check(disk_count_files(FOLDER) == (failed && saved ? 2 : 1));
         editor_free();
     }
 }
@@ -242,7 +217,7 @@ static void saving_to_a_dying_disk(void)
     check(file_holds(FOLDER "/amix-old-0", "old text", 8) && file_holds(FOLDER "/amix-new-0", "ld text", 7));
     // Saving again works, and leaves those two alone.
     check(save_document(ed.view->doc, NULL, false));
-    check(file_holds(FOLDER "/a", "ld text", 7) && count_files() == 3);
+    check(file_holds(FOLDER "/a", "ld text", 7) && disk_count_files(FOLDER) == 3);
     editor_free();
 }
 

@@ -1,0 +1,14 @@
+// Makes the steps of saving a file go wrong when a test asks for it, on any
+// machine. The platform is built with failing_names.h, which gives these
+// calls other names, and failing.c passes them on.
+#ifndef FAILING_H
+#define FAILING_H
+
+#include "platform.h"
+
+// Set to N to make the Nth step of saving from now fail. Zero: never.
+extern long platform_fail_at;
+// How many in a row fail then.
+extern long platform_fail_count;
+
+#endif

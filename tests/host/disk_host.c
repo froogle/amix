@@ -1,0 +1,51 @@
+#include "../disk.h"
+
+#include <dirent.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+const char disk_up[] = "/../";
+
+void disk_empty_folder(const char *path)
+{
+    mkdir(path, 0777);
+    DIR *dir = opendir(path);
+    for (struct dirent *entry; (entry = readdir(dir));) {
+        char name[400];
+        snprintf(name, sizeof name, "%s/%s", path, entry->d_name);
+        if (entry->d_name[0] != '.')
+            remove(name);
+    }
+    closedir(dir);
+}
+
+int disk_count_files(const char *path)
+{
+    int count = 0;
+    DIR *dir = opendir(path);
+    for (struct dirent *entry; (entry = readdir(dir));)
+        count += entry->d_name[0] != '.';
+    closedir(dir);
+    return count;
+}
+
+bool disk_link(const char *path, const char *link)
+{
+    const char *slash = strrchr(path, '/');
+    return symlink(slash ? slash + 1 : path, link) == 0;
+}
+
+static const mode_t modes[] = {0644, 0555, 0, 0751};
+
+void disk_protect(const char *path, Protection protection)
+{
+    chmod(path, modes[protection]);
+}
+
+bool disk_is_unusual(const char *path)
+{
+    struct stat st;
+    return stat(path, &st) == 0 && (st.st_mode & 0777) == modes[UNUSUAL];
+}
