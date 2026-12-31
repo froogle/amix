@@ -68,7 +68,8 @@ static void read_line(Reader *reader, long line)
     reader->has_styles = false;
     if (!highlight_line_start(reader->doc, line, &reader->start))
         reader->start = (LineStart){.depth = -1, .in_code = true};
-    reader->only_code = reader->start.in_code && text_find(t, reader->line_start, text_line_end(t, line), hides_code) < 0;
+    bool comments_need_a_mark = reader->doc->language != &language_m68k;
+    reader->only_code = comments_need_a_mark && reader->start.in_code && text_find(t, reader->line_start, text_line_end(t, line), hides_code) < 0;
 }
 
 Reader reader_at(Document *doc, long pos)

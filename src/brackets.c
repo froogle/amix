@@ -126,7 +126,7 @@ long matching_bracket(Document *doc, long pos, bool from_inside)
 long end_of_index_after(Document *doc, long pos)
 {
     const Text *t = &doc->text;
-    if (!is_program(doc) || doc->language == &language_cpp)
+    if (!is_program(doc) || doc->language == &language_cpp || doc->language == &language_m68k)
         return -1;
     Reader reader = reader_at(doc, pos);
     if (char_kind(text_at(t, pos)) != CHAR_WORD || part_at(&reader, pos) != CODE_TEXT || is_keyword_at(&reader, pos))
