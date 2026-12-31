@@ -497,6 +497,8 @@ static void picking_symbols(void)
     start();
     press("<space>f<esc><space>s");
     check(!picker.is_open && ed.status_is_error);
+    press(":set-language m68k<ret><space>s");
+    check(!picker.is_open && ed.status_is_error);
     press("<space>'"); // the last one is still there
     check(picker.is_open);
     press("<esc>");

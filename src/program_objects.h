@@ -12,6 +12,9 @@ typedef struct {
     Span around, inside;
 } Object;
 
+// Whether programs in this language can have this kind. Assembly has only comments.
+bool has_objects(const Document *doc, int kind);
+
 // The smallest one that holds pos, all of it or only the inside.
 Span object_round(Document *doc, long pos, int kind, bool around);
 // The first that starts after pos, and the last that ends before it.

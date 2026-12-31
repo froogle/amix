@@ -49,16 +49,21 @@ typedef struct {
     unsigned char names[MAX_PYTHON_NAMES][3];
 } PythonState;
 
+typedef struct {
+    unsigned char in_rem; // between rem and erem all is comment
+} M68kState;
+
 typedef union __attribute__((aligned(4))) {
     CState c;
     PythonState python;
+    M68kState m68k;
 } LineState;
 
 // Gives every byte of the line a style, and turns the state into that of the
 // next line. All zero is the state at the start of a file.
 typedef void HighlightLine(LineState *state, const char *line, int len, unsigned char *styles);
 
-HighlightLine highlight_c, highlight_cpp, highlight_python;
+HighlightLine highlight_c, highlight_cpp, highlight_python, highlight_m68k;
 
 // What is open where a line starts.
 typedef struct {
@@ -70,6 +75,7 @@ typedef struct {
 
 LineStart c_line_start(const CState *state);
 LineStart python_line_start(const PythonState *state);
+LineStart m68k_line_start(const M68kState *state);
 
 // What an opening bracket of C is for.
 typedef enum {

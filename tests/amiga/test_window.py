@@ -15,6 +15,7 @@ SAMPLE = '#include <stdio.h>\n\nint main(void)\n{\n\tputs("hello");\n}\n'
 MANY_LINES = "".join(f"static int number_{i}(int value) {{ return value * {i} + 17; }} // line\n" for i in range(400))
 CODE = (emulator.ROOT / "src/document.c").read_text()
 PYTHON = (emulator.ROOT / "tests/amiga/emulator.py").read_text()
+M68K = (emulator.ROOT / "tests/amiga/hello.s").read_text()
 ALL = list(emulator.MACHINES)
 SLOW = ["a1200-3.1", "a600-3.1"]
 CLIPBOARD = "assign DEVS DF1:Devs\nassign CLIPS RAM:\n"
@@ -255,6 +256,19 @@ time 5 x
 time 5 <ret>""", SLOW)
 def typing_in_python(out):
     slow = "a600" in out.machine
+    assert max(out.times) <= (400 if slow else 150), out.times
+
+
+@case("""start SYS:amix SYS:code.s
+picture m68k
+show
+time 20 j
+keys i
+time 5 x
+time 5 <ret>""", SLOW)
+def typing_in_m68k(out):
+    slow = "a600" in out.machine
+    assert out.screens[0][1].startswith("   2 ;"), out.screens
     assert max(out.times) <= (400 if slow else 150), out.times
 
 
@@ -536,10 +550,10 @@ def run_case(job):
     machine, check, commands, options = job
     folder = BUILD / "window-tests"
     folder.mkdir(exist_ok=True)
-    texts = {"cmds": commands + "\n", "a.c": SAMPLE, "many.c": MANY_LINES, "code.c": CODE, "code.py": PYTHON, "envarc/amix/config.toml": 'theme = "amix-light"\n', "big.c": MANY_LINES * 25}
+    texts = {"cmds": commands + "\n", "a.c": SAMPLE, "many.c": MANY_LINES, "code.c": CODE, "code.py": PYTHON, "code.s": M68K, "envarc/amix/config.toml": 'theme = "amix-light"\n', "big.c": MANY_LINES * 25}
     files = {"amix": BUILD / "amix", "drive": BUILD / "tests/drive", "helper": BUILD / "tests/helper"}
     for name, text in texts.items():
-        if name == "big.c" and "big.c" not in commands:
+        if name in ("big.c", "code.s") and name not in commands:
             continue
         files[name] = folder / f"{check.__name__}-{machine}-{name.replace('/', '-')}"
         files[name].write_text(text, "latin-1")

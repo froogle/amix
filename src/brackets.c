@@ -51,10 +51,16 @@ static long step_in_string(Reader *reader, long pos, int step)
     return -1;
 }
 
-static bool is_triple_quote(const Text *t, long pos)
+static bool has_c_strings(const Document *doc)
 {
+    return doc->language != &language_m68k;
+}
+
+static bool is_triple_quote(const Document *doc, long pos)
+{
+    const Text *t = &doc->text;
     int quote = text_at(t, pos);
-    return text_at(t, pos + 1) == quote && text_at(t, pos + 2) == quote;
+    return has_c_strings(doc) && text_at(t, pos + 1) == quote && text_at(t, pos + 2) == quote;
 }
 
 // The last character of the string that starts at pos, or -1.
@@ -62,16 +68,17 @@ static long end_of_string(Reader *reader, long pos)
 {
     const Text *t = &reader->doc->text;
     int quote = text_at(t, pos) == '<' ? '>' : text_at(t, pos);
-    bool is_triple = is_triple_quote(t, pos);
+    bool is_triple = is_triple_quote(reader->doc, pos), has_escapes = has_c_strings(reader->doc);
     if (is_triple)
         pos += 2;
     while ((pos = step_in_string(reader, pos, 1)) >= 0) {
         int c = text_at(t, pos);
-        if (c == '\\')
+        bool is_double = !has_escapes && c == quote && text_at(t, pos + 1) == quote; // the quote itself
+        if ((has_escapes && c == '\\') || is_double)
             pos++;
         else if (c == quote && !is_triple)
             return pos;
-        else if (c == quote && is_triple_quote(t, pos))
+        else if (c == quote && is_triple_quote(reader->doc, pos))
             return pos + 2;
     }
     return -1;
@@ -93,7 +100,7 @@ static bool quotes_round(Reader *reader, long pos, long *open, long *close)
         *open = start;
         *close = end_of_string(reader, quote);
         if (*close >= pos)
-            return quote == start && !is_triple_quote(t, start);
+            return quote == start && !is_triple_quote(reader->doc, start);
         if (*close < 0)
             return false;
         start = step_in_string(reader, *close, 1);
@@ -126,7 +133,7 @@ long matching_bracket(Document *doc, long pos, bool from_inside)
 long end_of_index_after(Document *doc, long pos)
 {
     const Text *t = &doc->text;
-    if (!is_program(doc) || doc->language == &language_cpp)
+    if (!is_program(doc) || doc->language == &language_cpp || doc->language == &language_m68k)
         return -1;
     Reader reader = reader_at(doc, pos);
     if (char_kind(text_at(t, pos)) != CHAR_WORD || part_at(&reader, pos) != CODE_TEXT || is_keyword_at(&reader, pos))

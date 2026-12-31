@@ -95,6 +95,14 @@ static void comments(void)
     close_editor();
 }
 
+static void comments_of_m68k(void)
+{
+    check_m68k("\t#[n|]#op\n", "<C-c>", "\t; #[n|]#op\n");
+    check_m68k("\t; #[n|]#op\n", "<space>C", "\t#[n|]#op\n");
+    check_m68k("#[*|]# a\n", "A<ret>b<esc>", "* a\n* b#[\n|]#");
+    check_m68k("#[a|]#:\n", "o<tab>nop<esc>", "a:\n\tnop#[\n|]#");
+}
+
 static void undoing(void)
 {
     check_keys("#[a|]#", "ixy<esc>u", "#[|a]#");
@@ -376,6 +384,7 @@ void tests(void)
     deleting_and_pasting();
     rewriting();
     comments();
+    comments_of_m68k();
     undoing();
     repeating();
     too_much();

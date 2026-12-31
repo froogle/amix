@@ -116,6 +116,25 @@ static void entries(void)
     check_python("#[;|]#\n[a, b] = {x: 1 for x in y}\n", "]e", ";\n[a, b] = {#[x: 1|]# for x in y}\n");
 }
 
+static void parts_of_m68k(void)
+{
+    // Also a comment without a mark, and brackets in one don't count.
+    check_m68k("#[ |]#move d0,d1  one (\n rts two\n", "]c", " move d0,d1  #[one (|]#\n rts two\n");
+    check_m68k(" move d0,d1  one (\n rts two\n#[ |]#nop\n", "[c", " move d0,d1  one (\n rts #[|two]#\n nop\n");
+    check_m68k(" rem\n a\n #[b|]#\n erem\n nop\n", "mic", " rem#[\n a\n b\n erem|]#\n nop\n");
+    check_m68k(" move #[(|]#a0),d1  )\n", "mm", " move (a0#[)|]#,d1  )\n");
+    check_m68k(" move (a#[0|]#),d1\n", "mim", " move (#[a0|]#),d1\n");
+    // A backslash is nothing special in a string, and two quotes are one in it.
+    check_m68k(" dc.b #[\"|]#C:\\\",0\n", "mm", " dc.b \"C:\\#[\"|]#,0\n");
+    check_m68k(" dc.b 'i#[t|]#''s'\n", "mim", " dc.b '#[it''s|]#'\n");
+    check_m68k(" dc.b '''#[a|]#'\n", "mim", " dc.b '#[''a|]#'\n");
+    check_m68k(" dc.b #['|]#',0\n", "mm", " dc.b '#['|]#,0\n");
+    // There are no functions or lists, whatever C would make of it.
+    check_m68k("#[ |]#x f(a) {b,c}\n", "]f", "#[ |]#x f(a) {b,c}\n");
+    check_m68k(" x f(#[a|]#) {b,c}\n", "maa", " x f(#[a|]#) {b,c}\n");
+    check_m68k(" x f(a) {b,c}#[\n|]#", "[e", " x f(a) {b,c}#[\n|]#");
+}
+
 static void comments(void)
 {
     check_c("// a\n\n// #[b|]#\n// c\nx;\n", "mic", "// a\n\n#[// b|]#\n// c\nx;\n");
@@ -225,6 +244,7 @@ void tests(void)
     arguments();
     entries();
     comments();
+    parts_of_m68k();
     going_there();
     stopped_halfway();
     anywhere_in_broken_programs();

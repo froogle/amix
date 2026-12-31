@@ -12,6 +12,7 @@
 // The same in a program.
 #define check_c(before, keys, after) check_typing_in(&language_c, (before), (keys), (after), __FILE__, __LINE__)
 #define check_cpp(before, keys, after) check_typing_in(&language_cpp, (before), (keys), (after), __FILE__, __LINE__)
+#define check_m68k(before, keys, after) check_typing_in(&language_m68k, (before), (keys), (after), __FILE__, __LINE__)
 #define check_python(before, keys, after) check_typing_in(&language_python, (before), (keys), (after), __FILE__, __LINE__)
 
 void open_marked(const char *marked);

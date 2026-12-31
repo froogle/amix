@@ -76,7 +76,9 @@ static long end_of_comments(Reader *reader, Span comment)
 
 static const bool *comment_signs(const Document *doc)
 {
-    static const bool slash[256] = {['/'] = true}, hash[256] = {['#'] = true};
+    static const bool slash[256] = {['/'] = true}, hash[256] = {['#'] = true}, any[256] = {['!' ... 255] = true};
+    if (doc->language == &language_m68k)
+        return any; // what follows the operands needs no mark
     return is_python(doc) ? hash : slash;
 }
 
@@ -468,8 +470,15 @@ static Span item_before(Document *doc, long pos, int kind)
 
 // ---- Any kind
 
+bool has_objects(const Document *doc, int kind)
+{
+    return is_program(doc) && (kind == 'c' || doc->language != &language_m68k);
+}
+
 static Span find_round(Document *doc, long pos, int kind, bool around)
 {
+    if (!has_objects(doc, kind))
+        return NO_SPAN;
     if (kind == 'c')
         return comments_round(doc, pos, around);
     if (kind == 'a' || kind == 'e')
@@ -479,6 +488,8 @@ static Span find_round(Document *doc, long pos, int kind, bool around)
 
 static Span find_after(Document *doc, long pos, int kind)
 {
+    if (!has_objects(doc, kind))
+        return NO_SPAN;
     if (kind == 'c')
         return comments_after(doc, pos);
     if (kind == 'a' || kind == 'e')
@@ -488,6 +499,8 @@ static Span find_after(Document *doc, long pos, int kind)
 
 static Span find_before(Document *doc, long pos, int kind)
 {
+    if (!has_objects(doc, kind))
+        return NO_SPAN;
     if (kind == 'c')
         return comments_before(doc, pos);
     if (kind == 'a' || kind == 'e')

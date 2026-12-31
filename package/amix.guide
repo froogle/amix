@@ -126,7 +126,8 @@
     ( [ < " ' and such, or m for the nearest pair
     f t a     function, class or type, argument
     c T e     comment, test, entry of a list
-              (these six in C, C++ and Python)
+              (these six in C, C++ and Python; in
+              assembly only c)
 
     mm        to the matching bracket
     ms(       put ( ) round it
@@ -189,8 +190,9 @@
 @ENDNODE
 @NODE Programs "In a program"
 
-  amix knows C, C++ and Python by the name of the file. If
-  it guesses wrong: :set-language c
+  amix knows C, C++, Python and 680x0 assembly by the name
+  of the file (.s, .asm and .i are assembly). If it guesses
+  wrong: :set-language c
 
     C-c        make lines a comment, or not. Space c does
                the same.
@@ -203,6 +205,10 @@
     ]e [e      entry of a list
     Space s    list the functions and classes of this file
     gf         open the file named under the cursor
+
+  Assembly is read in Motorola syntax, as vasm does: what
+  follows a blank after the operands is a comment. Of the
+  keys here, only those for comments, and gf, work in it.
 
   Colours come first for what you see, and for the rest
   while you do nothing. Lines over 2,000 characters stay
@@ -283,7 +289,7 @@
                         width you give
     :indent-style       t for tabs, or a number of blanks
     :line-ending        lf or crlf
-    :set-language       c, cpp, python or text
+    :set-language       c, cpp, m68k, python or text
     :character-info     what is under the cursor
     :yank-join          copy all selections as one
     :clipboard-yank  :clipboard-yank-join
@@ -339,7 +345,7 @@
 
   @{b}Not there@{ub}
     - language servers, the debugger and git
-    - other languages than C, C++ and Python
+    - other languages than C, C++, Python and 680x0 assembly
     - keys of your own
     - the keys that walk through a syntax tree (A-o A-i A-n
       A-p A-a A-I A-e A-b), = and :format

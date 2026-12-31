@@ -406,9 +406,10 @@ static void add_on_one_line(Buf *to, const Text *t, long from, long end)
 
 static bool has_symbols(void)
 {
-    if (!is_program(ed.view->doc))
+    bool has_functions = has_objects(ed.view->doc, 'f');
+    if (!has_functions)
         show_error("Only programs in C, C++ and Python have symbols");
-    return is_program(ed.view->doc);
+    return has_functions;
 }
 
 static bool start_symbols(void)
