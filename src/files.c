@@ -6,7 +6,7 @@
 #include "buffers.h"
 #include "editor.h"
 
-#define CHUNK 8192
+#define CHUNK 4096
 
 // ---- Indent style, worked out as Helix does
 
