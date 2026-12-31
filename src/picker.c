@@ -35,6 +35,11 @@ static bool is_filtering(void)
     return filtered < picker.count;
 }
 
+bool picker_is_looking(void)
+{
+    return !has_failed && (is_filtering() || is_finding);
+}
+
 // ---- The list
 
 static void empty_list(void)
@@ -160,6 +165,15 @@ static void filter_again(void)
         buf_clear(&fits[i]);
     picker.fitting = picker.chosen = filtered = 0;
     filter_some(FILTERED_WITH_KEY);
+    drawn_count = picker.fitting; // as it is drawn after any key
+}
+
+static void choose(long number)
+{
+    if (picker.fitting == 0)
+        return;
+    long last = picker.fitting - 1;
+    picker.chosen = number < 0 ? 0 : number > last ? last : number;
 }
 
 // ---- Beside the list
@@ -179,6 +193,14 @@ static void show_chosen(void)
     }
     PickerItem item = picker_item(picker.chosen);
     preview_show(picker.kind->place(&item));
+    // The rest may be over by now, and this one needs it too.
+    if (preview_waits_for_rest() && ed.ticks_rested == TICKS_BEFORE_HINTS)
+        ed.ticks_rested = 0;
+}
+
+void picker_resized(void)
+{
+    show_chosen();
 }
 
 bool picker_waits_for_rest(void)
@@ -273,6 +295,15 @@ void picker_open(const PickerKind *kind)
     typed_changed();
 }
 
+// As soon as there are so many again.
+static void go_back_to(long number)
+{
+    bool is_there = picker.fitting > number || !picker_is_looking();
+    if (is_there)
+        choose(number);
+    chosen_before = is_there ? 0 : number;
+}
+
 void picker_open_last(void)
 {
     if (!picker.kind) {
@@ -287,8 +318,7 @@ void picker_open_last(void)
     prompt_show_line(&typed);
     if (!picker.kind->is_kept)
         filter_again();
-    picker.chosen = chosen < picker.fitting ? chosen : 0;
-    chosen_before = chosen;
+    go_back_to(chosen);
     show_chosen();
 }
 
@@ -299,11 +329,6 @@ void picker_close(void)
 }
 
 // ---- Work that can wait
-
-bool picker_is_looking(void)
-{
-    return !has_failed && (is_filtering() || is_finding);
-}
 
 bool picker_has_work(void)
 {
@@ -319,8 +344,8 @@ static bool find_more(void)
         is_finding = false;
         say_if_failed();
     }
-    if (picker.fitting > chosen_before && picker.chosen == 0)
-        picker.chosen = chosen_before;
+    if (chosen_before > 0)
+        go_back_to(chosen_before);
     show_chosen();
     // Drawing takes far longer than this. So it waits until there are more on
     // the page, or twice as many below it.
@@ -345,14 +370,6 @@ int picker_rows(void)
 {
     int rows = ed.height - 5 - (picker.heading ? 1 : 0); // the frame, the line above the list and the messages
     return rows > 1 ? rows : 1;
-}
-
-static void choose(long number)
-{
-    if (picker.fitting == 0)
-        return;
-    long last = picker.fitting - 1;
-    picker.chosen = number < 0 ? 0 : number > last ? last : number;
 }
 
 static void step(int by)
@@ -395,13 +412,15 @@ static void use_chosen(PickedUse use, bool stays_open)
     if (!stays_open)
         picker_close();
     kind->use(&item, use);
-    if (!stays_open || kind->work)
+    // It may have opened another, or none.
+    bool is_still_open = picker.is_open && picker.kind == kind;
+    if (!is_still_open || kind->work)
         return;
     // Using it may have changed what there is.
     long chosen = picker.chosen;
     if (fill()) {
         filter_again();
-        choose(chosen);
+        go_back_to(chosen);
     }
 }
 

@@ -156,6 +156,9 @@ static void picking(void)
     picks("<space>fnosuch<ret>", "[scratch]");
     picks("<space>f<esc>", "[scratch]");
     picks("<space>f<C-c>", "[scratch]");
+    platform_escape_waits = true; // so Enter doesn't wait
+    picks("<space>fzero<ret>", "[scratch]");
+    platform_escape_waits = false;
     picks("<space>fb.c<esc><space>'<ret>", "b.c");
     start();
     press("<space>'");
@@ -213,6 +216,22 @@ static void letting_go(void)
     }
 }
 
+static void changing_folder(void)
+{
+    // The names stay those of the folder that was listed.
+    start();
+    press("<space>f");
+    rest();
+    press("<esc>:cd sub<ret><space>'a.txt<ret>");
+    check_text(marked_text(), "#[o|]#ne two\nthree\nfour\n");
+    stop();
+    start();
+    press("<space>f<esc>:cd sub<ret><space>'");
+    rest();
+    check_text(listed(), "[a.txt]|b.c|sub/c.py|sub/domain.c|sub/main.c|sub/deep/main.h|sub/deep/zero");
+    stop();
+}
+
 static void round_in_circles(void)
 {
     start();
@@ -235,19 +254,39 @@ static void exploring(void)
     lists(":o sub/c.py<ret><space>E", "[../]|deep/|c.py|domain.c|main.c");
     lists("<space>E", "[../]|sub/|void/|.hidden|a.txt|b.c|packed.lha");
     lists("<space>evoid<ret>", "[../]");
+    // One that is gone by then.
+    start();
+    press("<space>e");
+    rest();
+    remove("void");
+    press("void<A-ret>");
+    check(!picker.is_open && ed.status_is_error);
+    stop();
     picks("<space>esub<ret>dom<ret>", "sub/domain.c");
     // Up to the disk itself, and no further.
     start();
     press("<space>e");
+    rest();
     int steps = 0;
-    for (; picker.is_open && picker_item(0).name[0] == '.' && picker_item(0).name[1] == '.' && steps < 100; steps++)
+    for (; picker.fitting > 0 && picker_item(0).name[0] == '.' && picker_item(0).name[1] == '.' && steps < 100; steps++) {
         press("<ret>");
+        rest();
+    }
     check(steps > 0 && steps < 100 && picker.is_open);
     stop();
 }
 
 static void buffers(void)
 {
+    start();
+    press("ihello<esc><space>b");
+    check_text(listed(), "[[scratch] +*]");
+    press("<esc>:o a.txt<ret><space>b");
+    check_text(listed(), "[a.txt *]|[scratch] +");
+    // Going to another split is using its buffer.
+    press("<esc><C-w>v:o b.c<ret><C-w>h<space>b");
+    check_text(listed(), "[a.txt *]|b.c|[scratch] +");
+    stop();
     start();
     press(":o a.txt<ret>:o b.c<ret>:o sub/c.py<ret>ix<esc><space>b");
     check_text(listed(), "[sub/c.py +*]|b.c|a.txt");
@@ -560,6 +599,10 @@ static void drawing(void)
     press("<C-d>");
     draw();
     row_is(3, "|> sub/main.c                                                         |");
+    editor_resize(80, 9);
+    rest();
+    draw();
+    row_is(1, "|                                  7/7 || x = 1                                |");
     editor_resize(14, 9);
     press("<end>");
     draw();
@@ -610,6 +653,41 @@ static void big_files(void)
     stop();
 }
 
+// Looks for more until the list has so many of them.
+static void work_until(long count)
+{
+    while (picker.count < count && picker_has_work())
+        picker_work();
+}
+
+static void better_ones_come_later(void)
+{
+    start();
+    put_text("aomain", "worse\n");
+    put_text("bomain", "worse\n");
+    put_text("sub/main.c", "better\n");
+    // The one that was chosen stays that.
+    press("<space>f");
+    work_until(4);
+    press("main<down>");
+    check_text(listed(), "aomain|[bomain]");
+    rest();
+    check_text(listed(), "sub/main.c|sub/deep/main.h|aomain|[bomain]|sub/domain.c");
+    // One that takes the first place is shown beside it, though the rest was over.
+    press("<esc><space>f");
+    work_until(4);
+    press("main");
+    while (editor_wants_ticks())
+        editor_tick();
+    while (picker_has_work())
+        picker_work();
+    rest();
+    check(preview_view() && text_at(&preview_view()->doc->text, 0) == 'b');
+    stop();
+    remove(FOLDER "/aomain");
+    remove(FOLDER "/bomain");
+}
+
 static void many_files(void)
 {
     char name[40];
@@ -630,6 +708,24 @@ static void many_files(void)
     PickerItem chosen = picker_item(picker.chosen);
     rest();
     check_text(picker_item(picker.chosen).name, chosen.name);
+    // After a key, the next one that fits is drawn.
+    press("<esc><space>f");
+    work_until(300);
+    press("f39");
+    long before = picker.fitting;
+    bool was_drawn = false;
+    while (picker.fitting == before)
+        was_drawn = picker_work();
+    check(before < picker_rows() && was_drawn);
+    // It comes back to the same place, however far down.
+    press("<esc><space>esub<ret>");
+    rest();
+    press("<end><up><A-ret>");
+    rest();
+    check_text(picker_item(picker.chosen).name, "f399");
+    press("<esc><space>'");
+    rest();
+    check_text(picker_item(picker.chosen).name, "f399");
     press("<esc>");
     for (int i = 0; i < 400; i++) {
         sprintf(name, "sub/f%03d", i);
@@ -662,6 +758,7 @@ void tests(void)
     moving();
     picking();
     letting_go();
+    changing_folder();
     round_in_circles();
     exploring();
     buffers();
@@ -675,6 +772,7 @@ void tests(void)
     picking_commands();
     drawing();
     big_files();
+    better_ones_come_later();
     many_files();
     little_memory();
 }

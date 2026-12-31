@@ -41,6 +41,7 @@ void editor_resize(int width, int height)
     ed.width = width;
     ed.height = height;
     splits_resize(width, height - 1);
+    picker_resized();
 }
 
 void editor_free(void)

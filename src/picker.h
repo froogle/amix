@@ -59,6 +59,7 @@ void picker_free(void);
 bool picker_add(const char *name, const char *more, long line, const void *what);
 
 void picker_key(int key);
+void picker_resized(void);
 bool picker_waits_for_rest(void);
 void picker_rested(void);
 bool picker_has_work(void);

@@ -403,6 +403,7 @@ bool splits_init(Document *doc, int width, int height)
         return false;
     }
     ed.view = root->view;
+    doc->used_at = ++ed.uses;
     splits_resize(width, height);
     return true;
 }

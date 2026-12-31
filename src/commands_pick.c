@@ -40,7 +40,7 @@ static void select_range(Range range)
 
 // ---- Files
 
-static Buf files_in; // empty, or it ends so that a name can follow
+static Buf files_in; // in full, and it ends so that a name can follow
 static Walk files;
 static Buf file_name;
 
@@ -114,13 +114,20 @@ static const PickerKind file_kind = {
 
 void pick_file_in(const char *folder)
 {
-    set_folder(&files_in, folder);
-    picker_open(&file_kind);
+    Buf full = {0};
+    if (platform_full_name(folder, &full)) {
+        set_folder(&files_in, buf_string(&full));
+        picker_open(&file_kind);
+    } else {
+        show_error("%s: %s", folder, platform_problem());
+    }
+    buf_free(&full);
 }
 
 void pick_file(void)
 {
-    pick_file_in("");
+    set_folder(&files_in, buf_string(&ed.folder));
+    picker_open(&file_kind);
 }
 
 // ---- Folder by folder
@@ -145,30 +152,44 @@ static bool can_go_up(void)
     return go_up(&copy);
 }
 
+static Listing listing;
+static long listed; // how many of those are in the list
+
 static bool start_exploring(void)
 {
-    Listing listing = {0};
+    listed = 0;
     picker.heading = buf_string(&explored);
     if (explored.failed || !listing_open(&listing, picker.heading, true)) {
         show_error("%s: %s", picker.heading, explored.failed ? "Out of memory" : platform_problem());
         return false;
     }
-    while (!listing_read(&listing) && !platform_escape_is_waiting()) {
-    }
-    bool has_room = !can_go_up() || picker_add("../", "", 0, NULL);
-    for (long i = 0; i < listing_count(&listing) && has_room; i++) {
+    if (can_go_up())
+        picker_add("../", "", 0, NULL);
+    return true;
+}
+
+static bool explore_more(void)
+{
+    bool has_room = true;
+    if (!listing_read(&listing))
+        return true;
+    for (int i = 0; i < FILES_AT_ONCE && listed < listing_count(&listing) && has_room; i++) {
         bool is_folder;
-        const char *name = listing_name(&listing, i, &is_folder);
+        const char *name = listing_name(&listing, listed++, &is_folder);
         buf_clear(&file_name);
         buf_add_string(&file_name, name);
         if (is_folder)
             buf_add_char(&file_name, '/');
         has_room = picker_add(buf_string(&file_name), "", 0, NULL);
     }
-    if (listing_failed(&listing))
+    if (listing_failed(&listing) || file_name.failed)
         show_error("Out of memory");
+    return listed < listing_count(&listing) && has_room;
+}
+
+static void stop_exploring(void)
+{
     listing_free(&listing);
-    return true;
 }
 
 static void add_to_path(Buf *path, const PickerItem *item)
@@ -214,11 +235,13 @@ static Place place_explored(const PickerItem *item)
 
 static void free_explorer(void)
 {
+    stop_exploring();
     buf_free(&file_name);
 }
 
 static const PickerKind explorer_kind = {
-    .start = start_exploring, .free = free_explorer, .use = use_explored, .place = place_explored, .shows_ends = true};
+    .start = start_exploring, .work = explore_more, .pause = stop_exploring, .free = free_explorer, .use = use_explored,
+    .place = place_explored, .shows_ends = true};
 
 void explore_folder(void)
 {
