@@ -190,8 +190,8 @@
 @ENDNODE
 @NODE Programs "In a program"
 
-  amix knows C, C++, Python and 680x0 assembly by the name of
-  the file (.s, .asm and .i are assembly). If it guesses
+  amix knows C, C++, Python and 680x0 assembly by the name
+  of the file (.s, .asm and .i are assembly). If it guesses
   wrong: :set-language c
 
     C-c        make lines a comment, or not. Space c does
@@ -206,9 +206,9 @@
     Space s    list the functions and classes of this file
     gf         open the file named under the cursor
 
-  Assembly is read in Motorola syntax, as vasm and Devpac do:
-  what follows a blank after the operands is a comment. Of
-  the keys here, only those for comments, and gf, work in it.
+  Assembly is read in Motorola syntax, as vasm does: what
+  follows a blank after the operands is a comment. Of the
+  keys here, only those for comments, and gf, work in it.
 
   Colours come first for what you see, and for the rest
   while you do nothing. Lines over 2,000 characters stay

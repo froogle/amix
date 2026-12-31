@@ -359,6 +359,8 @@ static void m68k_directives(void)
         "        IIIIII \"\" \"\",n",
         "        else   not",
         "        iiii   ccc",
+        "        elseif not",
+        "        iiiiii ccc",
         "        rept   4",
         "        llll   n",
         "        endc",
