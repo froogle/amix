@@ -372,14 +372,12 @@ void increment(void)
 {
     step_by = repeat_count();
     rewrite_ranges(add_to_number);
-    exit_select_mode();
 }
 
 void decrement(void)
 {
     step_by = -repeat_count();
     rewrite_ranges(add_to_number);
-    exit_select_mode();
 }
 
 // ---- Pasting
@@ -646,7 +644,6 @@ static void join(bool select_spaces)
     if (edits.count > 0)
         apply_edits(&edits, select_spaces && spaces.count > 0 ? &spaces : NULL);
     selection_free(&spaces);
-    exit_select_mode();
 }
 
 void join_lines(void)

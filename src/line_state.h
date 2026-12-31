@@ -3,6 +3,8 @@
 #ifndef LINE_STATE_H
 #define LINE_STATE_H
 
+#include <stdbool.h>
+
 // A longer line is left plain, and only this much of it counts for the lines
 // below, so that no line takes long.
 #define MOST_OF_A_LINE 2000
@@ -57,5 +59,15 @@ typedef union __attribute__((aligned(4))) {
 typedef void HighlightLine(LineState *state, const char *line, int len, unsigned char *styles);
 
 HighlightLine highlight_c, highlight_cpp, highlight_python;
+
+// What is open where a line starts.
+typedef struct {
+    int depth;      // how many brackets and strings
+    bool in_code;   // not in a string, a comment or a preprocessor line
+    bool in_braces; // the innermost is a { of C
+} LineStart;
+
+LineStart c_line_start(const CState *state);
+LineStart python_line_start(const PythonState *state);
 
 #endif

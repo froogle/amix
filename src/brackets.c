@@ -1,6 +1,5 @@
 #include "brackets.h"
 
-#include <limits.h>
 #include <string.h>
 
 #include "motion.h"
@@ -10,6 +9,7 @@
 #define MAX_PLAIN_SCAN 10000
 
 static const unsigned char brackets[] = "()[]{}<>\xab\xbb";
+#define KINDS 5
 
 Pair pair_of(int c)
 {
@@ -25,15 +25,9 @@ static bool is_opening(int c)
     return pair_of(c).open == c && pair_of(c).close != c;
 }
 
-// Quick, as long searches ask it of every character.
 static bool is_bracket(int c)
 {
-    switch (c) {
-    case '(': case ')': case '[': case ']': case '{': case '}': case '<': case '>': case 0xab: case 0xbb:
-        return true;
-    default:
-        return false;
-    }
+    return pair_of(c).open != pair_of(c).close;
 }
 
 // ---- Text of which we know nothing
@@ -91,18 +85,25 @@ static Part part_of_style(int style, int c)
 typedef struct {
     Document *doc;
     long line_start, line_end;
-    const unsigned char *styles;
-    int depth; // how many brackets are open where the line starts, or -1
+    long line;
+    LineStart start;
+    bool only_code; // nothing in it can be a string or a comment
+    bool has_styles;
+    const unsigned char *styles; // only when they were needed
 } Reader;
 
 static void read_line(Reader *reader, long line)
 {
+    static const bool hides_code[256] = {['"'] = true, ['\''] = true, ['/'] = true, ['#'] = true, ['\\'] = true};
     const Text *t = &reader->doc->text;
     highlight_reach(reader->doc, line);
+    reader->line = line;
     reader->line_start = text_line_start(t, line);
     reader->line_end = line + 1 < text_line_count(t) ? text_line_start(t, line + 1) : text_len(t) + 1;
-    reader->styles = highlight_line(reader->doc, line);
-    reader->depth = highlight_depth(reader->doc, line);
+    reader->has_styles = false;
+    if (!highlight_line_start(reader->doc, line, &reader->start))
+        reader->start = (LineStart){.depth = -1, .in_code = true};
+    reader->only_code = reader->start.in_code && text_find(t, reader->line_start, text_line_end(t, line), hides_code) < 0;
 }
 
 static Reader reader_at(Document *doc, long pos)
@@ -120,8 +121,14 @@ static Part part_at(Reader *reader, long pos)
     int c = text_at(t, pos);
     if (c < 0 || c == '\n' || c == '\r')
         return CODE_TEXT;
+    bool may_be_less_than = c == '<' || c == '>';
+    if (reader->only_code && !may_be_less_than)
+        return is_bracket(c) ? CODE_BRACKET : CODE_TEXT;
+    if (!reader->has_styles)
+        reader->styles = highlight_line(reader->doc, reader->line);
+    reader->has_styles = true;
     if (!reader->styles)
-        return is_bracket(c) && c != '<' && c != '>' ? CODE_BRACKET : CODE_TEXT;
+        return is_bracket(c) && !may_be_less_than ? CODE_BRACKET : CODE_TEXT;
     return part_of_style(reader->styles[pos - reader->line_start], c);
 }
 
@@ -154,17 +161,26 @@ static bool close_nested(Nested *nested, int c)
     return false;
 }
 
+static const bool braces[256] = {['{'] = true, ['}'] = true};
+static const bool most_brackets[256] = {['{'] = true, ['}'] = true, ['('] = true, [')'] = true, ['['] = true, [']'] = true};
+static const bool all_brackets[256] = {
+    ['{'] = true, ['}'] = true, ['('] = true, [')'] = true, ['['] = true, [']'] = true, ['<'] = true, ['>'] = true};
+
 // From a bracket to its partner, or -1.
 static long match_in_code(Reader *reader, long pos)
 {
     const Text *t = &reader->doc->text;
-    int first = text_at(t, pos), step = is_opening(first) ? 1 : -1;
+    int first = text_at(t, pos);
+    bool forward = is_opening(first);
+    long end = forward ? text_len(t) : -1;
+    // Only braces matter to a brace.
+    const bool *wanted = is_brace(first) ? braces : first == '<' || first == '>' ? all_brackets : most_brackets;
     Nested nested = {{first}, 1};
-    for (pos += step; pos >= 0 && pos < text_len(t); pos += step) {
-        int c = text_at(t, pos);
-        if (!is_bracket(c) || part_at(reader, pos) != CODE_BRACKET)
+    while ((pos = text_find(t, forward ? pos + 1 : pos - 1, end, wanted)) >= 0) {
+        if (part_at(reader, pos) != CODE_BRACKET)
             continue;
-        if (is_opening(c) == is_opening(first)) {
+        int c = text_at(t, pos);
+        if (is_opening(c) == forward) {
             if (nested.count == MAX_NESTED)
                 return -1;
             nested.opened[nested.count++] = c;
@@ -181,16 +197,18 @@ static long match_in_code(Reader *reader, long pos)
 static long closing_bracket_after(Reader *reader, long pos)
 {
     const Text *t = &reader->doc->text;
+    const bool *wanted = all_brackets;
+    long first_line = reader->line;
     Nested nested = {{0}, 0};
-    for (long start = pos; pos < text_len(t); pos++) {
-        int c = text_at(t, pos);
-        if (!is_bracket(c))
-            continue;
+    for (; (pos = text_find(t, pos, text_len(t), wanted)) >= 0; pos++) {
         Part part = part_at(reader, pos);
-        bool nothing_is_open = reader->line_start > start && reader->depth == 0;
-        if (nothing_is_open)
+        bool all_closed = nested.count == 0 && reader->line > first_line;
+        if (all_closed && reader->start.depth == 0)
             return -1;
-        if (part != CODE_BRACKET)
+        if (all_closed && reader->start.in_braces)
+            wanted = braces; // others can't go past the one that ends it
+        int c = text_at(t, pos);
+        if (part != CODE_BRACKET || !wanted[c])
             continue;
         if (is_opening(c)) {
             if (nested.count == MAX_NESTED)
@@ -305,19 +323,21 @@ long matching_bracket(Document *doc, long pos, bool from_inside)
     return close >= 0 ? close : match_in_plain_text(t, pos);
 }
 
-// Goes from pos to the nth of these that has no partner on the way.
-static long lone_bracket(const Text *t, long pos, int step, int wanted, int partner, long nth, long most)
+// Goes from pos up or down to the nth of these that has no partner on the way,
+// stopping before `end`.
+static long lone_bracket(const Text *t, long pos, long end, int wanted, int partner, long nth)
 {
+    int step = pos < end ? 1 : -1;
+    bool either[256] = {false};
+    either[wanted] = either[partner] = true;
     long depth = 0;
-    for (; most > 0 && text_at(t, pos) >= 0; pos += step, most--) {
-        int c = text_at(t, pos);
-        if (c == wanted) {
-            if (depth-- == 0 && --nth == 0)
-                return pos;
-            depth = depth < 0 ? 0 : depth;
-        } else if (c == partner) {
+    for (; (pos = text_find(t, pos, end, either)) >= 0; pos += step) {
+        if (text_at(t, pos) != wanted)
             depth++;
-        }
+        else if (depth > 0)
+            depth--;
+        else if (--nth == 0)
+            return pos;
     }
     return -1;
 }
@@ -329,31 +349,33 @@ PairResult find_pair(const Text *t, int c, Range r, long nth, long *open, long *
     int here = text_at(t, cursor);
     if (range_to(r) >= text_len(t))
         return PAIR_AT_END_OF_TEXT;
-    if (pair.open == pair.close) {
-        if (here == pair.open)
-            return PAIR_IS_UNCLEAR;
-        *open = lone_bracket(t, cursor - 1, -1, pair.open, -1, nth, LONG_MAX);
-        *close = lone_bracket(t, cursor + 1, 1, pair.close, -1, nth, LONG_MAX);
-    } else {
-        *open = here == pair.open ? cursor : lone_bracket(t, cursor - 1, -1, pair.open, pair.close, nth, LONG_MAX);
-        *close = here == pair.close ? cursor : lone_bracket(t, cursor + 1, 1, pair.close, pair.open, nth, LONG_MAX);
-    }
-    return *open >= 0 && *close >= 0 ? PAIR_FOUND : PAIR_NOT_FOUND;
+    bool is_quote = pair.open == pair.close;
+    if (is_quote && here == pair.open)
+        return PAIR_IS_UNCLEAR;
+    *open = here == pair.open ? cursor : lone_bracket(t, cursor - 1, -1, pair.open, pair.close, nth);
+    if (*open < 0)
+        return PAIR_NOT_FOUND;
+    *close = here == pair.close ? cursor : lone_bracket(t, cursor + 1, text_len(t), pair.close, pair.open, nth);
+    return *close >= 0 ? PAIR_FOUND : PAIR_NOT_FOUND;
 }
 
 // Looks no further than MAX_PLAIN_SCAN away, as it has to for every kind.
 static PairResult closest_in_plain_text(const Text *t, Range r, long nth, long *open, long *close)
 {
     // For each kind, the innermost pair that wasn't counted yet.
-    long opens[sizeof brackets / 2], closes[sizeof brackets / 2];
-    int kinds = sizeof brackets / 2;
-    for (int i = 0; i < kinds; i++) {
-        opens[i] = lone_bracket(t, range_from(r) - 1, -1, brackets[2 * i], brackets[2 * i + 1], 1, MAX_PLAIN_SCAN);
-        closes[i] = lone_bracket(t, range_from(r), 1, brackets[2 * i + 1], brackets[2 * i], 1, MAX_PLAIN_SCAN);
+    long opens[KINDS], closes[KINDS];
+    long first = range_from(r) - MAX_PLAIN_SCAN, last = range_from(r) + MAX_PLAIN_SCAN;
+    if (first < -1)
+        first = -1;
+    if (last > text_len(t))
+        last = text_len(t);
+    for (int i = 0; i < KINDS; i++) {
+        opens[i] = lone_bracket(t, range_from(r) - 1, first, brackets[2 * i], brackets[2 * i + 1], 1);
+        closes[i] = lone_bracket(t, range_from(r), last, brackets[2 * i + 1], brackets[2 * i], 1);
     }
     for (;;) {
         int best = -1;
-        for (int i = 0; i < kinds; i++)
+        for (int i = 0; i < KINDS; i++)
             if (opens[i] >= 0 && closes[i] >= 0 && (best < 0 || closes[i] < closes[best]))
                 best = i;
         if (best < 0)
@@ -363,8 +385,8 @@ static PairResult closest_in_plain_text(const Text *t, Range r, long nth, long *
         bool holds_all = *close >= range_to(r) - 1;
         if (holds_all && --nth == 0)
             return PAIR_FOUND;
-        opens[best] = lone_bracket(t, *open - 1, -1, brackets[2 * best], brackets[2 * best + 1], 1, MAX_PLAIN_SCAN);
-        closes[best] = lone_bracket(t, *close + 1, 1, brackets[2 * best + 1], brackets[2 * best], 1, MAX_PLAIN_SCAN);
+        opens[best] = lone_bracket(t, *open - 1, first, brackets[2 * best], brackets[2 * best + 1], 1);
+        closes[best] = lone_bracket(t, *close + 1, last, brackets[2 * best + 1], brackets[2 * best], 1);
     }
 }
 

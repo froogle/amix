@@ -225,12 +225,14 @@ void highlight_reach(Document *doc, long line)
         highlight_work(doc, 1);
 }
 
-int highlight_depth(Document *doc, long line)
+bool highlight_line_start(Document *doc, long line, LineStart *start)
 {
     if (!has_colours(doc) || text_state(&doc->text, line) == STATE_UNKNOWN)
-        return -1;
+        return false;
     const LineState *state = state_before(doc, line);
-    return doc->language->highlight == highlight_python ? state->python.depth : state->c.depth;
+    bool is_python = doc->language->highlight == highlight_python;
+    *start = is_python ? python_line_start(&state->python) : c_line_start(&state->c);
+    return true;
 }
 
 const unsigned char *highlight_line(Document *doc, long line)

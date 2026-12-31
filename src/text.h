@@ -42,6 +42,10 @@ void text_copy(const Text *t, long pos, long len, char *to);
 // The bytes from pos up to the gap or the end, without copying.
 const char *text_run(const Text *t, long pos, long *len);
 
+// The first byte that is wanted, going from pos up or down to just before `end`,
+// or -1. Much quicker than asking for each.
+long text_find(const Text *t, long pos, long end, const bool wanted[256]);
+
 long text_next(const Text *t, long pos);
 long text_prev(const Text *t, long pos);
 

@@ -1535,3 +1535,13 @@ void highlight_cpp(LineState *state, const char *text, int len, unsigned char *s
 {
     highlight(state, text, len, styles, true);
 }
+
+LineStart c_line_start(const CState *state)
+{
+    int depth = state->depth;
+    return (LineStart){
+        .depth = depth,
+        .in_code = state->inside == CODE && state->directive == NO_DIRECTIVE,
+        .in_braces = depth > 0 && depth <= MAX_LEVELS && is_brace(state->levels[depth - 1]),
+    };
+}

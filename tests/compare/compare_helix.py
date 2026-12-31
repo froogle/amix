@@ -71,6 +71,9 @@ def play_helix(folder, text, keys, ending="txt"):
     pid, screen = pty.fork()
     if pid == 0:
         os.environ["TERM"] = "xterm-256color"
+        # Keep it away from the clipboard of whoever runs this.
+        os.environ.pop("WAYLAND_DISPLAY", None)
+        os.environ.pop("DISPLAY", None)
         os.execvp("helix", ["helix", "-c", config, "--log", os.path.join(folder, "log"), path])
     fcntl.ioctl(screen, termios.TIOCSWINSZ, struct.pack("HHHH", 12, 60, 0, 0))
 

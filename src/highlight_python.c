@@ -938,3 +938,12 @@ void highlight_python(LineState *before, const char *line, int len, unsigned cha
         start_statement();
     }
 }
+
+LineStart python_line_start(const PythonState *state)
+{
+    LineStart start = {.depth = state->depth, .in_code = true};
+    for (int i = 1; i <= state->depth; i++)
+        if (state->levels[i] & IS_STRING)
+            start.in_code = false;
+    return start;
+}

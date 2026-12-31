@@ -241,44 +241,49 @@ void goto_column(void)
 
 // ---- Around the file
 
-static void put_every_cursor(long pos)
+static void put_every_cursor(long pos, bool extend)
 {
     Selection *selection = &ed.view->selection;
     for (long i = 0; i < selection->count; i++)
-        selection->ranges[i] = put_cursor(selection->ranges[i], pos);
+        selection->ranges[i] = range_put_cursor(current_text(), selection->ranges[i], pos, extend);
     selection_tidy(selection, current_text());
 }
 
+static void goto_counted_line(bool extend)
+{
+    long line = ed.count - 1, last = last_real_line(current_text());
+    save_jump();
+    put_every_cursor(text_line_start(current_text(), line < last ? line : last), extend);
+}
+
+// As Helix, G doesn't extend.
 void goto_line(void)
 {
-    if (ed.count == 0)
-        return;
-    save_jump();
-    long line = ed.count - 1, last = last_real_line(current_text());
-    put_every_cursor(text_line_start(current_text(), line < last ? line : last));
+    if (ed.count > 0)
+        goto_counted_line(false);
 }
 
 void goto_file_start(void)
 {
     if (ed.count > 0) {
-        goto_line();
+        goto_counted_line(is_extending());
         return;
     }
     save_jump();
-    put_every_cursor(0);
+    put_every_cursor(0, is_extending());
 }
 
 void goto_last_change(void)
 {
     long pos = ed.view->doc->last_change;
     if (pos >= 0)
-        put_every_cursor(pos);
+        put_every_cursor(pos, is_extending());
 }
 
 void goto_last_line(void)
 {
     save_jump();
-    put_every_cursor(text_line_start(current_text(), last_real_line(current_text())));
+    put_every_cursor(text_line_start(current_text(), last_real_line(current_text())), is_extending());
 }
 
 // ---- Around the window
@@ -310,7 +315,7 @@ static void goto_window_row(long row)
         row = highest;
     if (row > last - highest)
         row = last - highest;
-    put_every_cursor(row_in_window(row > 0 ? row : 0).start);
+    put_every_cursor(row_in_window(row > 0 ? row : 0).start, is_extending());
 }
 
 void goto_window_top(void)

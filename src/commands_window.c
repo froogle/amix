@@ -113,6 +113,7 @@ void transpose(void)
 
 static void go_to(Document *doc)
 {
+    exit_select_mode();
     if (!show_document(doc))
         show_error("Out of memory");
 }

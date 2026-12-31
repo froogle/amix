@@ -338,6 +338,19 @@ static bool redo(void)
     return document_redo(&view);
 }
 
+static void check_find(void)
+{
+    const char *text = all_text();
+    long len = text_len(&doc.text), pos = pick(len + 1), end = pick(len + 2) - 1;
+    bool wanted[256] = {false};
+    wanted['\n'] = wanted['a' + pick(26)] = true;
+    long want = -1;
+    for (long i = pos; i != end && want < 0; i += pos < end ? 1 : -1)
+        if (i < len && wanted[(unsigned char)text[i]])
+            want = i;
+    check(text_find(&doc.text, pos < len || pos < end ? pos : len - 1, end, wanted) == want || len == 0);
+}
+
 #define ROUNDS 60
 #define CHANGES 3
 
@@ -363,6 +376,7 @@ static void random_edits_match_a_plain_array(void)
             edit_free(&next_edits);
             check_text(all_text(), past[i].text);
             check_lines();
+            check_find();
         }
         check_other_view(jump_was, top, shapes[i], CHANGES);
         document_commit(&view);

@@ -166,6 +166,27 @@ static void the_last_change(void)
     check_keys("a\n#[b|]#\nc", "gg.g.", "#[a|]#\nb\nc");
 }
 
+static void what_keeps_select_mode(void)
+{
+    static const char *const keep[] = {"J", "<C-a>", "x", "mm", "mi(", "] "}, *const leave[] = {"~", ">", "y", "gn", "ms("};
+    for (unsigned i = 0; i < sizeof keep / sizeof *keep; i++) {
+        open_marked("(a #[1|]#)\nb\n");
+        press("v");
+        press(keep[i]);
+        check(ed.mode == MODE_SELECT);
+        close_editor();
+    }
+    for (unsigned i = 0; i < sizeof leave / sizeof *leave; i++) {
+        open_marked("(a #[1|]#)\nb\n");
+        press("v");
+        press(leave[i]);
+        check(ed.mode == MODE_NORMAL);
+        close_editor();
+    }
+    check_keys("#[a|]#\nb\nc", "v2G", "a\n#[b|]#\nc");
+    check_keys("#[a|]#\nb\nc", "v2gg", "#[a\nb|]#\nc");
+}
+
 static long top_line(void)
 {
     return text_line_of(current_text(), ed.view->top);
@@ -230,6 +251,7 @@ void tests(void)
     paragraphs();
     empty_lines();
     the_last_change();
+    what_keeps_select_mode();
     moving_the_view();
     no_memory();
 }

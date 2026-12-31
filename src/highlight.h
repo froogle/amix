@@ -29,8 +29,8 @@ bool highlight_is_done(struct Document *doc);
 void highlight_work(struct Document *doc, long bytes);
 // Work on lines until this one is done, however long that takes.
 void highlight_reach(struct Document *doc, long line);
-// How many brackets are open where a line starts, or -1 when that isn't known.
-int highlight_depth(struct Document *doc, long line);
+// False when it isn't known, as when there are no colours.
+bool highlight_line_start(struct Document *doc, long line, LineStart *start);
 // The style of each byte of a line, or NULL when it is plain. They stay good
 // until the next call.
 const unsigned char *highlight_line(struct Document *doc, long line);

@@ -88,6 +88,41 @@ long text_prev(const Text *t, long pos)
     return pos - (pair ? 2 : 1);
 }
 
+static long find_down(const Text *t, long pos, long end, const bool *wanted)
+{
+    while (pos < end) {
+        long len;
+        const unsigned char *run = (const unsigned char *)text_run(t, pos, &len);
+        const unsigned char *stop = run + (len < end - pos ? len : end - pos);
+        for (const unsigned char *at = run; at < stop; at++)
+            if (wanted[*at])
+                return pos + (at - run);
+        pos += stop - run;
+    }
+    return -1;
+}
+
+static long find_up(const Text *t, long pos, long end, const bool *wanted)
+{
+    while (pos > end) {
+        bool after_gap = pos >= t->gap;
+        long first = after_gap ? t->gap : 0;
+        if (first <= end)
+            first = end + 1;
+        const unsigned char *run = (const unsigned char *)t->bytes + first + (after_gap ? t->gap_len : 0);
+        for (const unsigned char *at = run + (pos - first); at >= run; at--)
+            if (wanted[*at])
+                return first + (at - run);
+        pos = first - 1;
+    }
+    return -1;
+}
+
+long text_find(const Text *t, long pos, long end, const bool wanted[256])
+{
+    return pos < end ? find_down(t, pos, end, wanted) : find_up(t, pos, end, wanted);
+}
+
 bool text_uses_crlf(const Text *t)
 {
     long first_end = text_line_end(t, 0);
