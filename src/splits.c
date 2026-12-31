@@ -175,21 +175,40 @@ static void leave_view(void)
     ed.mode = MODE_NORMAL;
 }
 
-bool show_document(Document *doc)
+static void show_view(View *view)
 {
     Split *split = ed.view->split;
+    split->last_doc = ed.view->doc;
+    leave_view();
+    split->view = ed.view = view;
+    place_view(split);
+}
+
+bool show_document(Document *doc)
+{
     Document *old = ed.view->doc;
     if (doc == old)
         return true;
-    View *view = view_for(split, doc);
+    View *view = view_for(ed.view->split, doc);
     if (!view)
         return false;
-    leave_view();
-    split->view = ed.view = view;
-    split->last_doc = old;
-    place_view(split);
+    save_jump();
+    show_view(view);
     if (is_unused_scratch(old) && !is_shown(old))
         remove_document(old);
+    return true;
+}
+
+bool show_jump(const Jump *jump)
+{
+    Selection selection;
+    View *view = view_for(ed.view->split, jump->doc);
+    if (!view || !selection_copy(&selection, &jump->selection))
+        return false;
+    if (view != ed.view)
+        show_view(view);
+    set_selection(&selection);
+    scroll_to_found(ed.view);
     return true;
 }
 
@@ -219,6 +238,7 @@ static void free_split(Split *split)
             if (view->split == split)
                 view_free(view);
         }
+    jumps_clear(&split->jumps);
     mem_free(split);
 }
 
@@ -263,9 +283,11 @@ static Split *add_split(Split *focus, bool side_by_side)
     Split *holder = joins ? NULL : new_split();
     View *view = added && (joins || holder) ? view_for(added, focus->view->doc) : NULL;
     Selection same;
-    if (!view || !selection_copy(&same, &focus->view->selection)) {
+    if (!view || !jumps_copy(&added->jumps, &focus->jumps) || !selection_copy(&same, &focus->view->selection)) {
         if (view)
             view_free(view);
+        if (added)
+            jumps_clear(&added->jumps);
         mem_free(added);
         mem_free(holder);
         return NULL;
@@ -351,6 +373,8 @@ void swap_splits(Split *a, Split *b)
     a->view = old_b.view;
     a->last_doc = old_b.last_doc;
     memcpy(a->modified_docs, old_b.modified_docs, sizeof a->modified_docs);
+    a->jumps = old_b.jumps;
+    b->jumps = old_a.jumps;
     b->view = old_a.view;
     b->last_doc = old_a.last_doc;
     memcpy(b->modified_docs, old_a.modified_docs, sizeof b->modified_docs);

@@ -1,5 +1,6 @@
 // Movement commands.
 #include "commands.h"
+#include "jumps.h"
 
 static Range put_cursor(Range r, long pos)
 {
@@ -253,20 +254,24 @@ void goto_line(void)
 {
     if (ed.count == 0)
         return;
+    save_jump();
     long line = ed.count - 1, last = last_real_line(current_text());
     put_every_cursor(text_line_start(current_text(), line < last ? line : last));
 }
 
 void goto_file_start(void)
 {
-    if (ed.count > 0)
+    if (ed.count > 0) {
         goto_line();
-    else
-        put_every_cursor(0);
+        return;
+    }
+    save_jump();
+    put_every_cursor(0);
 }
 
 void goto_last_line(void)
 {
+    save_jump();
     put_every_cursor(text_line_start(current_text(), last_real_line(current_text())));
 }
 

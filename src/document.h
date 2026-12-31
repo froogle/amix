@@ -55,8 +55,6 @@ typedef struct {
 
 // ---- A view: one window onto a document.
 
-#define MAX_JUMPS 30
-
 typedef struct Document Document;
 
 typedef struct View {
@@ -67,9 +65,14 @@ typedef struct View {
     long top;      // text position of the first row on screen
     long left;     // first column on screen, for lines that don't wrap
     int x, y, width, height; // without its status line
-    Range jumps[MAX_JUMPS];
-    int jump_count, jump_at;
 } View;
+
+// A place in a document to come back to. It moves along with the text.
+typedef struct Jump {
+    Document *doc;
+    struct Jump *next_on_doc;
+    Selection selection;
+} Jump;
 
 struct Document {
     Document *next;  // in the list of open ones
@@ -84,6 +87,7 @@ struct Document {
     int indent_width;
     long saved_id;       // the revision that is on disk
     View *views;
+    Jump *jumps;
     long last_change;    // where the latest edit was, for goto-last-change
     LineStates states;   // what the highlighter knows at the start of each line
 };
@@ -96,6 +100,10 @@ void document_set_language(Document *doc, const Language *language);
 bool view_attach(View *view, Document *doc);
 void view_detach(View *view);
 void view_free(View *view);
+
+// NULL when there was no memory.
+Jump *jump_new(Document *doc, const Selection *selection);
+void jump_free(Jump *jump);
 
 // Make the edits. `after` becomes the view's selection (its contents are
 // taken over); with NULL the selection moves with the text.

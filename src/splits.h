@@ -7,6 +7,7 @@
 #define SPLITS_H
 
 #include "document.h"
+#include "jumps.h"
 
 typedef struct Split {
     View *view;                // what it shows; NULL when it holds other splits
@@ -15,6 +16,7 @@ typedef struct Split {
     int x, y, width, height;   // a view's status line is the last row of these
     Document *last_doc;        // shown before this one, for goto-last-accessed-file
     Document *modified_docs[2]; // the two changed last here, newest first
+    JumpList jumps;
 } Split;
 
 typedef enum { TO_LEFT, TO_RIGHT, TO_ABOVE, TO_BELOW } Direction;
@@ -24,8 +26,11 @@ bool splits_init(Document *doc, int width, int height);
 void splits_free(void);
 void splits_resize(int width, int height);
 
-// Show the document in the split that has the keyboard.
+// Show the document in the split that has the keyboard, and remember the place
+// it was at.
 bool show_document(Document *doc);
+// Go to a place that was remembered.
+bool show_jump(const Jump *jump);
 // Split that one in two. Both show the same place, and the new one gets the keyboard.
 bool split_window(bool side_by_side);
 void close_split(Split *split);

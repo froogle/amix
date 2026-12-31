@@ -267,6 +267,7 @@ static Shape reversed(const Shape *s)
 }
 
 static View other;
+static Jump *jump;
 
 static void place_other_view(void)
 {
@@ -276,8 +277,7 @@ static void place_other_view(void)
     other.selection.primary = 0;
     other.selection.ranges[0] = range_make(a, b);
     selection_tidy(&other.selection, &doc.text);
-    other.jumps[0] = range_make(a < b ? a : b, a < b ? b : a);
-    other.jump_count = 1;
+    jump->selection.ranges[0] = range_make(a < b ? a : b, a < b ? b : a);
     other.top = a;
 }
 
@@ -293,11 +293,10 @@ static Range carried_range(const Shape *shapes, int count, Range r)
     return range_facing(from, to, r);
 }
 
-static void check_other_view(const View *was, const Shape *shapes, int count)
+static void check_other_view(Range jump_was, long top, const Shape *shapes, int count)
 {
-    Range jump = carried_range(shapes, count, was->jumps[0]);
-    check(other.jumps[0].anchor == jump.anchor && other.jumps[0].head == jump.head);
-    long top = was->top;
+    Range moved = carried_range(shapes, count, jump_was), now = jump->selection.ranges[0];
+    check(now.anchor == moved.anchor && now.head == moved.head);
     for (int i = 0; i < count; i++)
         top = carried(&shapes[i], top, false);
     check(other.top == top);
@@ -349,11 +348,13 @@ static void random_edits_match_a_plain_array(void)
     open_text("start\nhere\n");
     memset(&other, 0, sizeof other);
     check(view_attach(&other, &doc));
+    jump = jump_new(&doc, &other.selection);
     strcpy(past[0].text, "start\nhere\n");
     for (int i = 1; i <= ROUNDS; i++) {
         past[i] = past[i - 1];
         place_other_view();
-        View was = other;
+        Range jump_was = jump->selection.ranges[0];
+        long top = other.top;
         for (int change = 0; change < CHANGES; change++) {
             random_edits(&next_edits, text_len(&doc.text));
             shapes[i][change] = shape_of(&next_edits);
@@ -363,24 +364,26 @@ static void random_edits_match_a_plain_array(void)
             check_text(all_text(), past[i].text);
             check_lines();
         }
-        check_other_view(&was, shapes[i], CHANGES);
+        check_other_view(jump_was, top, shapes[i], CHANGES);
         document_commit(&view);
     }
     for (int i = ROUNDS; i > 0; i--) {
         place_other_view();
-        View was = other;
+        Range jump_was = jump->selection.ranges[0];
+        long top = other.top;
         try_twice(undo);
         check_text(all_text(), past[i - 1].text);
         check_lines();
         Shape back[CHANGES];
         for (int change = 0; change < CHANGES; change++)
             back[change] = reversed(&shapes[i][CHANGES - 1 - change]);
-        check_other_view(&was, back, CHANGES);
+        check_other_view(jump_was, top, back, CHANGES);
     }
     for (int i = 1; i <= ROUNDS; i++) {
         try_twice(redo);
         check_text(all_text(), past[i].text);
     }
+    jump_free(jump);
     view_detach(&other);
     close_text();
 }

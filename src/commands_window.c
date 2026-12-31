@@ -30,6 +30,7 @@ static void split_with_scratch(bool side_by_side)
         remove_document(doc);
         show_error("Out of memory");
     }
+    jumps_clear(&ed.view->split->jumps);
 }
 
 void split_below_with_scratch(void)
@@ -177,6 +178,30 @@ void goto_previous_buffer(void)
     for (long n = repeat_count(); n > 0; n--)
         doc = document_before(doc);
     go_to(doc);
+}
+
+// ---- Places we were before
+
+void save_selection(void)
+{
+    save_jump();
+    show_status("Selection saved to jumplist");
+}
+
+static void go_to_jump(const Jump *jump)
+{
+    if (jump && !show_jump(jump))
+        show_error("Out of memory");
+}
+
+void jump_backward(void)
+{
+    go_to_jump(jump_before(repeat_count()));
+}
+
+void jump_forward(void)
+{
+    go_to_jump(jump_after(repeat_count()));
 }
 
 void goto_last_accessed_file(void)

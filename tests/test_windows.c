@@ -250,6 +250,53 @@ static void new_scratch_buffers(void)
     close_editor();
 }
 
+static void jumping_back(void)
+{
+    check_keys("#[a|]#\nb\nc\nd", "gej<C-o>", "#[a|]#\nb\nc\nd");
+    check_keys("#[a|]#\nb\nc\nd", "<C-o><C-i>", "#[a|]#\nb\nc\nd");
+    check_keys("#[a|]#\nb\nc\nd", "2G4G<C-o>", "a\n#[b|]#\nc\nd");
+    check_keys("#[a|]#\nb\nc\nd", "2G4G2<C-o>", "#[a|]#\nb\nc\nd");
+    check_keys("#[a|]#\nb\nc\nd", "2G4G3<C-o>", "a\nb\nc\n#[d|]#");
+    check_keys("#[a|]#\nb\nc\nd", "2G4G2<C-o><tab>", "a\n#[b|]#\nc\nd");
+    check_keys("#[a|]#\nb\nc\nd", "2G4G<C-o><C-o>2<C-i>", "a\nb\nc\n#[d|]#");
+    // A jump from the middle forgets those that were after it.
+    check_keys("#[a|]#\nb\nc\nd", "2G4G<C-o>gg<C-i>", "#[a|]#\nb\nc\nd");
+    check_keys("#[a|]#\nb\nc\nd", "/d<ret><C-o>", "#[a|]#\nb\nc\nd");
+    // Several selections come back, and they move with the text.
+    check_keys("#[a|]#\nb\nc", "C<C-s>,geggOx<esc>3<C-o>", "x\n#(a|)#\n#[b|]#\nc");
+    // It keeps the last 30.
+    open_marked("#[1|]#\n2\n3\n4\n");
+    for (int i = 0; i < 40; i++)
+        press(i % 2 ? "2G" : "3G");
+    press("4G");
+    for (int i = 0; i < 40; i++)
+        press("<C-o>");
+    check(ed.view->split->jumps.count == MAX_JUMPS && ed.view->split->jumps.at == 0);
+    close_editor();
+}
+
+static void jumping_to_another_buffer(void)
+{
+    open_marked("a\n#[b|]#");
+    add_document("two\nlines", 9);
+    editor_resize(80, 25);
+    press("gnj<C-o>");
+    check_text(marked_text(), "a\n#[b|]#");
+    press("<C-i>");
+    check_text(marked_text(), "two\n#[l|]#ines");
+    // A new split goes back to the same places, and then has its own.
+    press("<C-w>v<C-o>");
+    check_text(marked_text(), "a\n#[b|]#");
+    press("<C-w>w");
+    check_text(marked_text(), "two\n#[l|]#ines");
+    press("<C-w>x");
+    // Places in a buffer that is gone are forgotten.
+    remove_document(ed.documents == ed.view->doc ? ed.documents->next : ed.documents);
+    press("<C-w>o<C-o>");
+    check(ed.view->split->jumps.count <= 1);
+    close_editor();
+}
+
 static void when_memory_runs_out(void)
 {
     static const char *const keys[] = {"<C-w>v", "<C-w>nv", "gn"};
@@ -265,7 +312,9 @@ static void when_memory_runs_out(void)
             int splits = 0;
             for (Split *split = first_split(); split; split = next_split(split))
                 splits++;
-            check(!failed || (splits == 1 && count_documents() == 2 && ed.status_is_error));
+            check(!failed || ed.status_is_error);
+            // When only the place we came from is lost, the rest still happens.
+            check(!failed || (splits == 1 && count_documents() == 2) || (splits == 2 && count_documents() == 3));
             press("<C-w>o");
             editor_free();
         }
@@ -291,5 +340,7 @@ void tests(void)
     select_mode_and_splits();
     which_buffers_are_dropped();
     names_in_the_current_folder();
+    jumping_back();
+    jumping_to_another_buffer();
     when_memory_runs_out();
 }

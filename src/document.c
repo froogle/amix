@@ -159,17 +159,11 @@ static Range carry_range(Carrier *c, Range r)
     return range_facing(from, to, r);
 }
 
-static void carry_view(View *view, const Step *s, bool undo)
+static void carry_selection(Selection *selection, const Step *s, bool undo)
 {
     Carrier c = {s, undo, 0, 0};
-    Selection *selection = &view->selection;
     for (long i = 0; i < selection->count; i++)
         selection->ranges[i] = carry_range(&c, selection->ranges[i]);
-    view->top = carry_one(s, undo, view->top);
-    for (int i = 0; i < view->jump_count; i++) {
-        Carrier one = {s, undo, 0, 0};
-        view->jumps[i] = carry_range(&one, view->jumps[i]);
-    }
 }
 
 // ---- Running a step
@@ -189,8 +183,12 @@ static void step_run(Document *doc, const Step *s, bool undo)
             doc->last_change = change.at;
         moved += change.added - change.gone;
     }
-    for (View *view = doc->views; view; view = view->next_on_doc)
-        carry_view(view, s, undo);
+    for (View *view = doc->views; view; view = view->next_on_doc) {
+        carry_selection(&view->selection, s, undo);
+        view->top = carry_one(s, undo, view->top);
+    }
+    for (Jump *jump = doc->jumps; jump; jump = jump->next_on_doc)
+        carry_selection(&jump->selection, s, undo);
 }
 
 static void tidy_views(Document *doc)
@@ -550,7 +548,6 @@ bool view_attach(View *view, Document *doc)
     view->doc = doc;
     view->selection = start;
     view->top = view->left = 0;
-    view->jump_count = view->jump_at = 0;
     view->next_on_doc = doc->views;
     doc->views = view;
     return true;
@@ -572,4 +569,29 @@ void view_free(View *view)
 {
     view_detach(view);
     mem_free(view);
+}
+
+Jump *jump_new(Document *doc, const Selection *selection)
+{
+    Jump *jump = mem_get(sizeof *jump);
+    if (!jump)
+        return NULL;
+    if (!selection_copy(&jump->selection, selection)) {
+        mem_free(jump);
+        return NULL;
+    }
+    jump->doc = doc;
+    jump->next_on_doc = doc->jumps;
+    doc->jumps = jump;
+    return jump;
+}
+
+void jump_free(Jump *jump)
+{
+    Jump **link = &jump->doc->jumps;
+    while (*link != jump)
+        link = &(*link)->next_on_doc;
+    *link = jump->next_on_doc;
+    selection_free(&jump->selection);
+    mem_free(jump);
 }

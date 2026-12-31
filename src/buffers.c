@@ -23,6 +23,7 @@ Document *add_document(const char *data, long len)
 
 static void forget_document(Split *split, const Document *doc)
 {
+    jumps_forget(&split->jumps, doc);
     if (split->last_doc == doc)
         split->last_doc = NULL;
     if (split->modified_docs[1] == doc)

@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "commands.h"
+#include "jumps.h"
 #include "prompt.h"
 #include "search.h"
 
@@ -137,6 +138,7 @@ static void use_pattern(const char *pattern, long len)
     }
     if (asked.kind == FIND_NEXT || asked.kind == FIND_PREVIOUS)
         ed.search_register = prompt.history;
+    save_jump_from(&asked.before);
     if (is_shown)
         return;
     search_to_the_end();

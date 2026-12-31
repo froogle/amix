@@ -37,6 +37,7 @@ Range range_merge(Range a, Range b);
 Range range_put_cursor(const Text *t, Range r, long pos, bool extend);
 
 void selection_add(Selection *s, Range r);
+bool selection_is_same(const Selection *a, const Selection *b);
 bool selection_copy(Selection *to, const Selection *from);
 void selection_free(Selection *s);
 // Make every range at least one character wide, sorted and apart.

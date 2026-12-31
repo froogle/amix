@@ -148,6 +148,9 @@ void close_window(void);
 void close_other_windows(void);
 void goto_next_buffer(void);
 void goto_previous_buffer(void);
+void save_selection(void);
+void jump_backward(void);
+void jump_forward(void);
 void goto_last_accessed_file(void);
 void goto_last_modified_file(void);
 

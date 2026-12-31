@@ -68,6 +68,16 @@ void selection_add(Selection *s, Range r)
     s->ranges[s->count++] = r;
 }
 
+bool selection_is_same(const Selection *a, const Selection *b)
+{
+    if (a->count != b->count || a->primary != b->primary)
+        return false;
+    for (long i = 0; i < a->count; i++)
+        if (a->ranges[i].anchor != b->ranges[i].anchor || a->ranges[i].head != b->ranges[i].head)
+            return false;
+    return true;
+}
+
 bool selection_copy(Selection *to, const Selection *from)
 {
     memset(to, 0, sizeof *to);

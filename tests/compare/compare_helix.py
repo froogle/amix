@@ -60,8 +60,8 @@ def key_bytes(keys):
         yield prefix + (chr(ord(text) & 31) if ctrl else text)
 
 
-def play_helix(folder, text, keys):
-    path, config = os.path.join(folder, "case.txt"), os.path.join(folder, "config.toml")
+def play_helix(folder, text, keys, ending="txt"):
+    path, config = os.path.join(folder, "case." + ending), os.path.join(folder, "config.toml")
     with open(path, "wb") as out:
         out.write(text.encode())
     with open(config, "w") as out:
@@ -92,8 +92,8 @@ def play_helix(folder, text, keys):
         return saved.read()
 
 
-def play_amix(folder, text, keys):
-    path = os.path.join(folder, "amix.txt")
+def play_amix(folder, text, keys, ending="txt"):
+    path = os.path.join(folder, "amix." + ending)
     with open(path, "wb") as out:
         out.write(text.encode())
     done = subprocess.run([PLAY, path, keys], capture_output=True, timeout=20)
