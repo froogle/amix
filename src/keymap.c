@@ -1,5 +1,6 @@
 // Which key runs which command, as in Helix's default keymap.
 #include "commands.h"
+#include "picker.h"
 
 #define KEYMAP(title, bindings) {title, bindings, sizeof bindings / sizeof *bindings, false}
 #define STICKY_KEYMAP(title, bindings) {title, bindings, sizeof bindings / sizeof *bindings, true}
@@ -130,6 +131,12 @@ static const Binding window_bindings[] = {
 static const Keymap window_menu = KEYMAP("Window", window_bindings);
 
 static const Binding space_bindings[] = {
+    {'f', pick_file, "Open file picker", 0},
+    {'F', pick_file, "Open file picker", 0},
+    {'e', explore_folder, "Open file explorer", 0},
+    {'E', explore_folder_of_buffer, "Open file explorer at current buffer's directory", 0},
+    {'b', pick_buffer, "Open buffer picker", 0},
+    {'\'', picker_open_last, "Open last picker", 0},
     {'w', 0, "Window", &window_menu},
     {'y', yank_to_clipboard, "Yank selections to clipboard", 0},
     {'Y', yank_main_to_clipboard, "Yank main selection to clipboard", 0},

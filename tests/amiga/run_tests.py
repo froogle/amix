@@ -12,7 +12,7 @@ DISKS = {"SYS:": "", "RAM:": "SYS:prepare RAM:\n", "DF0:": "SYS:prepare DF0: for
 # test_typed makes and deletes files over 2,000 times, and test_completion many. The hard drive is a
 # folder of this machine, and the emulator hung on that in 5 runs of 30; on the
 # RAM disk in none of 30.
-DISKS_FOR = {"test_files": list(DISKS), "test_disks": ["DF0:"], "test_typed": ["RAM:"], "test_completion": ["RAM:"]}
+DISKS_FOR = {"test_files": list(DISKS), "test_disks": ["DF0:"], "test_typed": ["RAM:"], "test_completion": ["RAM:"], "test_picker": ["RAM:"]}
 SLOWEST_FIRST = ["test_highlight", "test_changing", "test_files", "test_screen"]
 CLIPBOARD = "SYS:prepare assign DEVS DF1:Devs\nSYS:prepare assign CLIPS RAM:\n"
 

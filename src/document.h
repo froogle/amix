@@ -85,6 +85,7 @@ struct Document {
     int tab_width;   // columns between tab stops
     bool indent_with_tabs;
     int indent_width;
+    long used_at;        // higher for one that was gone to later; 0 for never
     long saved_id;       // the revision that is on disk
     View *views;
     Jump *jumps;

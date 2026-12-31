@@ -73,6 +73,12 @@ void use_language(Document *doc, const Language *language)
 
 // ---- Opening
 
+bool is_folder(const char *path)
+{
+    FileInfo info;
+    return platform_file_info(path, &info) && info.exists && info.is_folder;
+}
+
 Document *already_open(const char *full_name)
 {
     for (Document *doc = ed.documents; doc; doc = doc->next)

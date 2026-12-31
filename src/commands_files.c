@@ -92,8 +92,12 @@ static bool open_from(const char *beside, const char *name)
     Place place;
     // What is before a : may be anything, and no disk.
     platform_ask_for_disks(false);
-    Document *doc = find_place(beside, name, &path, &place) ? open_document(path.data) : NULL;
+    bool ok = find_place(beside, name, &path, &place);
+    bool leads_to_folder = ok && is_folder(path.data);
+    Document *doc = ok && !leads_to_folder ? open_document(path.data) : NULL;
     platform_ask_for_disks(true);
+    if (leads_to_folder)
+        pick_file_in(path.data);
     buf_free(&path);
     if (!doc)
         return false;

@@ -7,6 +7,7 @@
 #include "failing.h"
 #include "files.h"
 #include "splits.h"
+#include "picker.h"
 #include "typing.h"
 
 #define FOLDER "build/files"
@@ -136,7 +137,7 @@ static void opening_several(void)
     check(text_at(current_text(), 0) == 'f' && ed.view->doc->next && !ed.view->doc->next->next);
     check_text(buf_string(&ed.status), "Loaded 2 files.");
     editor_open_files(names + 1, 2);
-    check(ed.status_is_error && text_at(current_text(), 0) == 's');
+    check(text_at(current_text(), 0) == 's' && picker.is_open); // on what is in the folder
     editor_free();
 }
 

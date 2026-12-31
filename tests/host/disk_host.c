@@ -43,6 +43,10 @@ int disk_count_files(const char *path)
 
 bool disk_link(const char *path, const char *link)
 {
+    char full[PATH_MAX];
+    struct stat st;
+    if (stat(path, &st) == 0 && S_ISDIR(st.st_mode))
+        return realpath(path, full) && symlink(full, link) == 0;
     const char *slash = strrchr(path, '/');
     return symlink(slash ? slash + 1 : path, link) == 0;
 }

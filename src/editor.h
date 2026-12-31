@@ -50,6 +50,8 @@ typedef struct {
     View *view;                 // the one that has the keyboard
     Buf theme_name;
     bool theme_is_new;          // the window hasn't got its colours yet
+    int width, height;          // of the window, in characters
+    long uses;                  // how often a buffer was gone to
     bool quit;                  // time to end the program
     long count;                 // typed before a command; 0 when none was
     const Keymap *menu;         // waiting for the next key of `g`, `m`...

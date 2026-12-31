@@ -10,6 +10,7 @@
 #include "hints.h"
 #include "labels.h"
 #include "output.h"
+#include "picker.h"
 #include "prompt.h"
 #include "splits.h"
 #include "theme.h"
@@ -100,7 +101,7 @@ static void fill(Grid *grid, int x, int y, int end, Style style)
 // Steps through the selections as the text is drawn, in rising order.
 typedef struct {
     const View *view;
-    bool shown;      // only the view with the keyboard shows its selections
+    bool shown;      // only the view with the keyboard shows its selections, and the preview its line
     long i;
     long cursor;     // of selection i
     long until;      // the last answer of mark_at holds up to here
@@ -109,7 +110,9 @@ typedef struct {
 static void find_cursor(Marks *marks)
 {
     const Selection *s = &marks->view->selection;
-    if (marks->i < s->count)
+    if (marks->view == preview_view())
+        marks->cursor = -1;
+    else if (marks->i < s->count)
         marks->cursor = range_cursor(&marks->view->doc->text, s->ranges[marks->i]);
 }
 
@@ -120,7 +123,8 @@ static bool is_behind(Range r, long pos)
 
 static Marks marks_from(const View *view, long pos)
 {
-    Marks marks = {.view = view, .shown = view == ed.view};
+    bool is_marked_preview = view == preview_view() && preview_has_mark();
+    Marks marks = {.view = view, .shown = view == ed.view || is_marked_preview};
     long low = 0, high = view->selection.count;
     while (low < high) {
         long middle = low + (high - low) / 2;
@@ -404,13 +408,13 @@ static void draw_status_line(Grid *grid, const View *view)
 
 #define PENDING_WIDTH 15
 
-static void draw_prompt(Grid *grid, int y)
+static void draw_prompt(Grid *grid, int x, int y, int end)
 {
     const Buf *line = &prompt.line;
-    int start = put_text(grid, 0, y, grid->width, prompt.label, plain());
-    int room = grid->width - start;
+    int start = put_text(grid, x, y, end, prompt.label, plain());
+    int room = end - start;
     long first = prompt.cursor < room ? 0 : prompt.cursor - room + 1;
-    for (long i = first; i <= line->len; i++) {
+    for (long i = first; i <= line->len && i - first < room; i++) {
         int c = i < line->len ? (unsigned char)line->data[i] : ' ';
         put(grid, start + i - first, y, c, i == prompt.cursor ? styled(UI_CURSOR_PRIMARY_INSERT) : plain());
     }
@@ -419,8 +423,8 @@ static void draw_prompt(Grid *grid, int y)
 static void draw_message_row(Grid *grid)
 {
     int y = grid->height - 1, end = grid->width;
-    if (prompt.is_open) {
-        draw_prompt(grid, y);
+    if (prompt.is_open && !picker.is_open) {
+        draw_prompt(grid, 0, y, end);
         return;
     }
     int x = put_text(grid, 0, y, end, buf_string(&ed.status), ed.status_is_error ? styled(UI_ERROR) : plain());
@@ -456,9 +460,8 @@ static Style box_text_style(void)
 }
 
 // From corner to corner, edges and all.
-static void draw_box(Grid *grid, int left, int top, int right, int bottom)
+static void draw_box(Grid *grid, int left, int top, int right, int bottom, Style style)
 {
-    Style style = styled(UI_HINTS);
     for (int y = top; y <= bottom; y++) {
         bool is_edge = y == top || y == bottom;
         fill(grid, left, y, right, style);
@@ -487,7 +490,7 @@ static void draw_hints(Grid *grid)
     int top = bottom - hints.count - 1;
     if (top < 0)
         top = 0;
-    draw_box(grid, left, top, right, bottom);
+    draw_box(grid, left, top, right, bottom, styled(UI_HINTS));
     for (int row = 0; row < hints.count && top + 1 + row < bottom; row++) {
         put_text(grid, left + 2, top + 1 + row, right, hints.rows[row].keys, box_text_style());
         put_text(grid, left + 2 + keys_width + 2, top + 1 + row, right, hints.rows[row].help, box_text_style());
@@ -514,7 +517,7 @@ static void draw_output(Grid *grid)
         right = grid->width - 1;
     if (top < 0)
         return;
-    draw_box(grid, 0, top, right, bottom);
+    draw_box(grid, 0, top, right, bottom, styled(UI_HINTS));
     const char *text = output.text.data + output.at, *end = output.text.data + output.text.len;
     for (int row = 0; row < rows; row++) {
         const char *line_end = memchr(text, '\n', end - text);
@@ -591,7 +594,7 @@ static void draw_command_help(Grid *grid, const Completion *completion, int bott
     int y = bottom - rows - 1;
     if (y < 0)
         return;
-    draw_box(grid, 0, y, grid->width - 1, bottom);
+    draw_box(grid, 0, y, grid->width - 1, bottom, styled(UI_HINTS));
     for (const char *text = help; *text; text = next_row(text, width))
         put_text(grid, 2, ++y, 2 + row_length(text, width), text, box_text_style());
     if (command->aliases) {
@@ -610,11 +613,87 @@ static void draw_completion(Grid *grid)
         draw_command_help(grid, &completion, top - 1);
 }
 
-void render(Grid *grid)
+// ---- A picker, which takes the whole window but the last row
+
+// The name in as much room as there is. Of a path that is too long, the end is
+// what matters.
+static void put_name(Grid *grid, int x, int y, int end, const char *name, Style style)
 {
-    memset(is_look_known, 0, sizeof is_look_known);
-    for (int y = 0; y < grid->height; y++)
-        fill(grid, 0, y, grid->width, plain());
+    int too_long = (int)strlen(name) - (end - x);
+    if (too_long > 0 && picker.kind->shows_ends) {
+        x = put_text(grid, x, y, end, "...", style);
+        name += too_long + 3;
+    }
+    put_text(grid, x, y, end, name, style);
+}
+
+static void draw_picker_rows(Grid *grid, int top, int right)
+{
+    int rows = picker_rows();
+    int name_end = 3 + picker.name_width;
+    long first = picker.chosen / rows * rows;
+    if (name_end > right)
+        name_end = right;
+    for (long i = first; i < first + rows && i < picker.fitting; i++, top++) {
+        PickerItem item = picker_item(i);
+        Style style = plain();
+        // Reversed, unlike Helix, so that four colours are enough to see it.
+        if (i == picker.chosen) {
+            style.mods ^= REVERSED;
+            fill(grid, 1, top, right, style);
+            put(grid, 1, top, '>', style);
+        }
+        put_name(grid, 3, top, name_end, item.name, style);
+        put_text(grid, name_end + 2, top, right, item.more, style);
+    }
+}
+
+static void draw_picker_list(Grid *grid, int right)
+{
+    char count[40];
+    int bottom = grid->height - 2;
+    draw_box(grid, 0, 0, right, bottom, plain());
+    snprintf(count, sizeof count, "%ld/%ld%s", picker.fitting, picker.count, picker_is_looking() ? "..." : "");
+    int count_at = right - 1 - (int)strlen(count);
+    put_text(grid, count_at, 1, right, count, plain());
+    draw_prompt(grid, 2, 1, count_at - 1);
+    for (int x = 1; x < right; x++)
+        put(grid, x, 2, '-', plain());
+    if (picker.heading)
+        put_name(grid, 3, 3, right, picker.heading, styled(UI_LINENR));
+    draw_picker_rows(grid, picker.heading ? 4 : 3, right);
+}
+
+static void draw_preview(Grid *grid, int left)
+{
+    View *view = preview_view();
+    int right = grid->width - 1, bottom = grid->height - 2;
+    draw_box(grid, left, 0, right, bottom, plain());
+    put_text(grid, left + 2, 1, right, preview_note(), plain());
+    if (!view)
+        return;
+    view->x = left + 2;
+    view->y = 1;
+    view->width = right - view->x;
+    view->height = bottom - 1;
+    const Text *t = &view->doc->text;
+    long line = preview_has_mark() ? text_line_of(t, range_from(view->selection.ranges[0])) - view->height / 2 : 0;
+    view->top = text_line_start(t, line > 0 ? line : 0);
+    if (text_first_stale(&view->doc->text) <= last_line_shown(view))
+        highlight_work(view->doc, COLOURED_AT_ONCE);
+    draw_text(grid, view);
+}
+
+static void draw_picker(Grid *grid)
+{
+    int left = picker_shows_preview() ? grid->width / 2 : grid->width;
+    draw_picker_list(grid, left - 1);
+    if (left < grid->width)
+        draw_preview(grid, left);
+}
+
+static void draw_splits(Grid *grid)
+{
     // For all of them first, as one may show the same text as another.
     for (Split *split = first_split(); split; split = next_split(split))
         if (text_first_stale(&split->view->doc->text) <= last_line_shown(split->view))
@@ -626,7 +705,19 @@ void render(Grid *grid)
         for (int y = view->y; y <= view->y + view->height; y++)
             put(grid, view->x + view->width, y, '|', styled(UI_WINDOW));
     }
-    draw_output(grid);
+}
+
+void render(Grid *grid)
+{
+    memset(is_look_known, 0, sizeof is_look_known);
+    for (int y = 0; y < grid->height; y++)
+        fill(grid, 0, y, grid->width, plain());
+    if (picker.is_open) {
+        draw_picker(grid);
+    } else {
+        draw_splits(grid);
+        draw_output(grid);
+    }
     draw_hints(grid);
     draw_completion(grid);
     // Last, so that a window too small for everything still shows messages.

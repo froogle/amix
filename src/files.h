@@ -9,6 +9,8 @@
 // when it can't be read.
 Document *open_document(const char *path);
 
+bool is_folder(const char *path);
+
 // The one that has this file, by its full name. NULL when it isn't open.
 Document *already_open(const char *full_name);
 // Its indents are those of its text, or else the usual ones.

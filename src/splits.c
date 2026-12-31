@@ -181,6 +181,7 @@ static void show_view(View *view)
     split->last_doc = ed.view->doc;
     leave_view();
     split->view = ed.view = view;
+    view->doc->used_at = ++ed.uses;
     place_view(split);
 }
 
@@ -218,6 +219,7 @@ void focus_split(Split *split)
         return;
     leave_view();
     ed.view = split->view;
+    ed.view->doc->used_at = ++ed.uses;
 }
 
 // ---- Adding and removing them

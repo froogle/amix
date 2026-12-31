@@ -9,6 +9,7 @@
 #include "completion.h"
 #include "files.h"
 #include "output.h"
+#include "picker.h"
 #include "prompt.h"
 #include "registers.h"
 #include "settings.h"
@@ -28,6 +29,8 @@ bool editor_init(int width, int height)
     buf_add_string(&ed.theme_name, "default");
     ed.theme_is_new = true;
     platform_current_folder(&ed.folder);
+    ed.width = width;
+    ed.height = height;
     Document *scratch = add_document("", 0);
     return scratch && splits_init(scratch, width, height - 1);
 }
@@ -35,12 +38,15 @@ bool editor_init(int width, int height)
 // The bottom row is for messages.
 void editor_resize(int width, int height)
 {
+    ed.width = width;
+    ed.height = height;
     splits_resize(width, height - 1);
 }
 
 void editor_free(void)
 {
     prompt_cancel();
+    free_pickers();
     output_close();
     buf_free(&prompt.line);
     splits_free();
@@ -64,6 +70,10 @@ void editor_open_files(char **names, int count)
 {
     int opened = 0;
     for (int i = 0; i < count; i++) {
+        if (is_folder(names[i])) {
+            pick_file_in(names[i]);
+            continue;
+        }
         Document *doc = open_document(names[i]);
         if (doc && ++opened == 1)
             show_document(doc);
@@ -122,7 +132,8 @@ long repeat_count(void)
 
 int gutter_width(const View *view)
 {
-    if (ed.settings.line_numbers == LINE_NUMBERS_NONE)
+    bool is_preview = !view->split;
+    if (ed.settings.line_numbers == LINE_NUMBERS_NONE || is_preview)
         return 0;
     int digits = 3;
     for (long lines = (last_real_line(&view->doc->text) + 1) / 1000; lines > 0; lines /= 10)
@@ -378,6 +389,8 @@ void editor_key(int key)
             end_command();
     } else if (is_for_output(key)) {
         output_key(key);
+    } else if (picker.is_open) {
+        picker_key(key);
     } else if (prompt.is_open) {
         prompt_key(key);
     } else if (ed.mode == MODE_INSERT) {
@@ -394,7 +407,7 @@ void editor_key(int key)
 
 bool editor_wants_ticks(void)
 {
-    return (hints_exist() || completion_is_wanted()) && ed.ticks_rested < TICKS_BEFORE_HINTS;
+    return (hints_exist() || completion_is_wanted() || picker_waits_for_rest()) && ed.ticks_rested < TICKS_BEFORE_HINTS;
 }
 
 bool editor_tick(void)
@@ -402,6 +415,8 @@ bool editor_tick(void)
     bool is_due = editor_wants_ticks() && ++ed.ticks_rested == TICKS_BEFORE_HINTS;
     if (is_due && completion_is_wanted())
         return completion_start();
+    if (is_due && picker_waits_for_rest())
+        picker_rested();
     return is_due;
 }
 
@@ -417,6 +432,9 @@ long last_line_shown(const View *view)
 // A shown view whose text has lines without colours, or NULL.
 static View *view_to_colour(void)
 {
+    View *beside = picker.is_open ? preview_view() : NULL;
+    if (beside && !highlight_is_done(beside->doc) && text_first_stale(&beside->doc->text) <= last_line_shown(beside))
+        return beside;
     for (Split *split = first_split(); split; split = next_split(split))
         if (!highlight_is_done(split->view->doc))
             return split->view;
@@ -425,13 +443,15 @@ static View *view_to_colour(void)
 
 bool editor_has_work(void)
 {
-    return pattern_has_work() || completion_has_work() || view_to_colour() != NULL;
+    return pattern_has_work() || picker_has_work() || completion_has_work() || view_to_colour() != NULL;
 }
 
 bool editor_work(void)
 {
     if (pattern_has_work())
         return pattern_work();
+    if (picker_has_work())
+        return picker_work();
     if (completion_has_work())
         return completion_work();
     View *view = view_to_colour();

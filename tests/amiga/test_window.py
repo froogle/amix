@@ -293,6 +293,46 @@ def boxes_and_labels(out):
     assert out.times[1] <= (1200 if slow else 500), out.times
 
 
+# On a screen wide enough for the preview.
+@case("""screen 800 400 3
+start SYS:amix SYS:a.c
+keys :cd SYS:<ret>
+keys :o a.c<ret><space>fcode
+wait 50
+show
+picture picker
+time 1 <down>
+time 1 <up>
+time 1 a
+time 1 <esc>
+time 1 <space>f
+keys <esc><space>fmany.c<ret>
+show
+keys <space>e
+show
+keys <esc>:q<ret>
+gone
+state
+start SYS:amix SYS:a.c
+keys :cd SYS:<ret><space>fmany.c<ret><space>e<esc>:q<ret>
+gone
+state
+start SYS:amix SYS:a.c
+keys :cd SYS:<ret><space>fmany.c<ret><space>e<esc>:q<ret>
+gone
+state""")
+def picking_a_file(out):
+    slow = "a600" in out.machine
+    found, picked, disk = out.screens
+    assert found[1].startswith("| code") and "2/" in found[1] and found[3].startswith("|> code.c"), found
+    assert "document" in found[1][len(found[1]) // 2 :], found
+    assert "many.c" in picked[-2] and picked[0].startswith("   1 static int number_0"), picked
+    assert disk[4].startswith("|> envarc/") and "S/" in "".join(disk), disk
+    assert max(out.times[:4]) <= (900 if slow else 400), out.times
+    # The first time, the machine itself keeps a few bytes.
+    assert out.states[1] == out.states[2] and "closed" in out.states[0], out.states
+
+
 # A disk that isn't there must not bring up a question, which would stop amix.
 @case("""start SYS:amix SYS:many.c
 keys :cd SYS:<ret>:o a.c:3:2<ret>

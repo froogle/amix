@@ -137,6 +137,14 @@ void goto_file(void);
 void goto_file_below(void);
 void goto_file_beside(void);
 
+// ---- commands_pick.c
+void pick_file(void);
+void pick_file_in(const char *folder);
+void explore_folder(void);
+void explore_folder_of_buffer(void);
+void pick_buffer(void);
+void free_pickers(void);
+
 // ---- commands_search.c
 void search_forward(void);
 void search_backward(void);
