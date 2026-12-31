@@ -186,7 +186,7 @@ bool window_open(void)
         WA_Title, (ULONG)"amix", WA_ScreenTitle, (ULONG)"amix",
         WA_CloseGadget, TRUE, WA_DragBar, TRUE, WA_DepthGadget, TRUE, WA_SizeGadget, TRUE,
         WA_SizeBBottom, TRUE,
-        WA_SmartRefresh, TRUE, WA_NoCareRefresh, TRUE, WA_Activate, TRUE, WA_ReportMouse, TRUE,
+        WA_SmartRefresh, TRUE, WA_NoCareRefresh, TRUE, WA_Activate, TRUE,
         WA_IDCMP, IDCMP_CLOSEWINDOW | IDCMP_NEWSIZE | IDCMP_RAWKEY | IDCMP_MOUSEBUTTONS | IDCMP_MOUSEMOVE,
         TAG_DONE);
     UnlockPubScreen(NULL, screen);

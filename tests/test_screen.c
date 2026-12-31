@@ -103,7 +103,7 @@ static void only_what_changed_is_drawn(void)
     update();
     press("4j");
     update();
-    check(scrolls == 1 && cells_drawn < 250);
+    check(scrolls == 1 && cells_drawn < 120);
     press("ge");
     update();
     stop();

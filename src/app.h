@@ -22,9 +22,10 @@ void editor_key(int key);
 bool editor_takes_alt(int letter);
 
 // The mouse, in characters from the top left of the window. Pressing the left
-// button moves the cursor there, or adds one; moving it then selects.
+// button moves the cursor there, or adds one; moving it then selects. A drag
+// says false when it changed nothing.
 void editor_press(int x, int y, bool add);
-void editor_drag(int x, int y);
+bool editor_drag(int x, int y);
 void editor_wheel(int x, int y, int rows);
 
 // End the program, or say what isn't saved.

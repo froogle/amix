@@ -51,7 +51,7 @@ build/host/test_%: tests/test_%.c $(HOST_OBJ)
 # ---- The Amiga
 
 AMIGA_CORE = $(CORE:src/%.c=build/amiga/%.o)
-AMIGA_TEST_OBJ = $(AMIGA_CORE) $(addprefix build/amiga/tests/,harness.o typing.o failing.o amiga/disk_amiga.o platform_amiga.o) build/amiga/amiga/clipboard_amiga.o
+AMIGA_TEST_OBJ = $(AMIGA_CORE) $(addprefix build/amiga/tests/,harness.o typing.o failing.o amiga/disk_amiga.o platform_amiga.o clipboard_amiga.o)
 AMIGA_TESTS = $(TESTS:tests/%.c=build/amiga/tests/%) build/amiga/tests/test_disks
 
 build/amiga/%.o: src/%.c $(HEADERS)
@@ -65,7 +65,7 @@ build/amiga/amiga/%.o: src/amiga/%.c $(HEADERS) $(wildcard src/amiga/*.h)
 build/amiga/amix: $(AMIGA_CORE) $(patsubst src/amiga/%.c,build/amiga/amiga/%.o,$(wildcard src/amiga/*.c))
 	$(CC_AMIGA) $(AMIGA_FLAGS) -s -o $@ $^
 
-build/amiga/tests/platform_amiga.o: src/amiga/platform_amiga.c $(HEADERS)
+build/amiga/tests/platform_amiga.o build/amiga/tests/clipboard_amiga.o: build/amiga/tests/%.o: src/amiga/%.c $(HEADERS)
 	@mkdir -p $(@D)
 	$(CC_AMIGA) $(AMIGA_FLAGS) -include tests/failing_names.h -c -o $@ $<
 

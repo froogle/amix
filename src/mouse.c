@@ -25,11 +25,12 @@ static long pos_at(const View *view, int x, int y)
     return row_pos(t, layout, &row, (column > 0 ? column : 0) + shown_from(view, row.line));
 }
 
-static void put_primary_cursor(long pos)
+// Where the button was pressed or the mouse last dragged to.
+static int last_x, last_y;
+
+static Range primary_reaching(long pos)
 {
-    Selection after = {0};
-    selection_add(&after, range_put_cursor(current_text(), selection_primary(&ed.view->selection), pos, true));
-    set_selection(&after);
+    return range_put_cursor(current_text(), selection_primary(&ed.view->selection), pos, true);
 }
 
 static void add_cursor(long pos)
@@ -47,29 +48,41 @@ static void add_cursor(long pos)
 void editor_press(int x, int y, bool add)
 {
     Split *split = split_at(x, y);
+    last_x = x;
+    last_y = y;
     if (!split || x < split->view->x + gutter_width(split->view))
         return;
     focus_split(split);
     long pos = pos_at(ed.view, x, y);
     if (add) {
         add_cursor(pos);
-    } else if (is_extending()) {
-        put_primary_cursor(pos);
     } else {
         Selection after = {0};
-        selection_add(&after, range_make(pos, pos));
+        selection_add(&after, is_extending() ? primary_reaching(pos) : range_make(pos, pos));
         set_selection(&after);
     }
     ed.fresh_indent = false;
     scroll_to_cursor(ed.view);
 }
 
-void editor_drag(int x, int y)
+bool editor_drag(int x, int y)
 {
-    if (split_at(x, y) != ed.view->split)
-        return;
-    put_primary_cursor(pos_at(ed.view, x, y));
+    // On the same character nothing changes, even when the press scrolled and
+    // put other text there.
+    bool moved = x != last_x || y != last_y;
+    if (!moved || split_at(x, y) != ed.view->split)
+        return false;
+    last_x = x;
+    last_y = y;
+    Selection after = {0};
+    if (!selection_copy(&after, &ed.view->selection)) {
+        show_error("Out of memory");
+        return true;
+    }
+    after.ranges[after.primary] = primary_reaching(pos_at(ed.view, x, y));
+    set_selection(&after);
     scroll_to_cursor(ed.view);
+    return true;
 }
 
 void editor_wheel(int x, int y, int rows)

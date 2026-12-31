@@ -7,6 +7,7 @@
 //   keys <keys, as Helix writes them> all at once, then wait until amix rests
 //   time <n> <keys>                   the same n times, and say how long each took
 //   click <x> <y> [alt]               in characters; drag <x> <y> <x> <y>
+//   wheel <x> <y> up|down             with the pointer there
 //   close                             click on the close gadget
 //   size <width> <height>             in pixels
 //   show | colors                     the text on screen, or each cell's background pen
@@ -174,6 +175,12 @@ static void click(int x, int y, int qualifier)
     point_at_cell(x, y);
     button(true, qualifier);
     button(false, qualifier);
+}
+
+static void turn_wheel(int x, int y, bool up)
+{
+    point_at_cell(x, y);
+    send(IECLASS_RAWKEY, 0, up ? 0x7a : 0x7b, 0, NULL);
 }
 
 static void drag(int x, int y, int to_x, int to_y)
@@ -412,6 +419,8 @@ static void run(const char *command, const char *rest)
         click(a, b, word[0] ? IEQUALIFIER_LALT : 0);
     } else if (strcmp(command, "drag") == 0 && sscanf(rest, "%d %d %d %d", &a, &b, &c, &d) == 4) {
         drag(a, b, c, d);
+    } else if (strcmp(command, "wheel") == 0 && sscanf(rest, "%d %d %19s", &a, &b, word) == 3) {
+        turn_wheel(a, b, strcmp(word, "up") == 0);
     } else if (strcmp(command, "close") == 0) {
         point_at(find_window()->LeftEdge + 6, find_window()->TopEdge + 4);
         button(true, 0);

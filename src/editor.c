@@ -57,7 +57,7 @@ void editor_open_files(char **names, int count)
         if (doc && ++opened == 1)
             show_document(doc);
     }
-    if (opened == count)
+    if (count > 0 && opened == count)
         show_status("Loaded %d file%s.", count, count == 1 ? "" : "s");
 }
 

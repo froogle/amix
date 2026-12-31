@@ -12,5 +12,7 @@ extern long platform_fail_at;
 extern long platform_fail_count;
 // Reading a file fails while this is set.
 extern bool platform_read_fails;
+// No clipboard can be reached while this is set.
+extern bool platform_clipboard_fails;
 
 #endif

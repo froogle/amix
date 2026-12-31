@@ -28,9 +28,11 @@ long values_count(const Values *values);
 const char *values_get(const Values *values, long index, long *len);
 void values_free(Values *values);
 
-// Takes over the values. Says so and keeps the old ones if they are incomplete.
+// Takes over the values. False when they are incomplete; it keeps the old ones then.
 bool register_set(int name, Values *values);
 const Values *register_get(int name);
+// What went wrong in the last of these two calls, or NULL.
+const char *register_problem(void);
 void registers_free(void);
 
 #endif

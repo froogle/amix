@@ -26,62 +26,61 @@ struct Library *KeymapBase;
 
 // ---- What the user does
 
-static bool dragging;
+// Each of these says whether the window may look different now.
 
-static void mouse_moved(const struct IntuiMessage *message)
+static bool mouse_moved(const struct IntuiMessage *message)
 {
     int x, y;
-    if (!dragging)
-        return;
     window_cell_at(message->MouseX, message->MouseY, &x, &y);
-    editor_drag(x, y);
+    return editor_drag(x, y);
 }
 
-static void mouse_button(const struct IntuiMessage *message)
+static bool mouse_button(const struct IntuiMessage *message)
 {
     int x, y;
+    // We only hear of the mouse moving while the button is down.
     if (message->Code == SELECTUP)
-        dragging = false;
+        ReportMouse(FALSE, window_get());
     if (message->Code != SELECTDOWN)
-        return;
+        return false;
+    ReportMouse(TRUE, window_get());
     window_cell_at(message->MouseX, message->MouseY, &x, &y);
     editor_press(x, y, message->Qualifier & ALT_KEYS);
-    dragging = true;
+    return true;
 }
 
-static void key_pressed(const struct IntuiMessage *message)
+static bool key_pressed(const struct IntuiMessage *message)
 {
     if (message->Code == WHEEL_UP || message->Code == WHEEL_DOWN) {
         int x, y;
         window_cell_at(message->MouseX, message->MouseY, &x, &y);
         editor_wheel(x, y, message->Code == WHEEL_UP ? -WHEEL_ROWS : WHEEL_ROWS);
-        return;
+        return true;
     }
     int keys[MAX_KEYS_AT_ONCE];
     int count = keyboard_read(message, keys);
     for (int i = 0; i < count; i++)
         editor_key(keys[i]);
+    return count > 0;
 }
 
-static void handle(const struct IntuiMessage *message)
+static bool handle(const struct IntuiMessage *message)
 {
     switch (message->Class) {
     case IDCMP_CLOSEWINDOW:
         editor_close();
-        break;
+        return true;
     case IDCMP_NEWSIZE:
         window_resized();
-        break;
+        return true;
     case IDCMP_RAWKEY:
-        key_pressed(message);
-        break;
+        return key_pressed(message);
     case IDCMP_MOUSEBUTTONS:
-        mouse_button(message);
-        break;
+        return mouse_button(message);
     case IDCMP_MOUSEMOVE:
-        mouse_moved(message);
-        break;
+        return mouse_moved(message);
     }
+    return false;
 }
 
 // Everything that is waiting is handled before the window is drawn once, so
@@ -89,14 +88,17 @@ static void handle(const struct IntuiMessage *message)
 static void run_editor(void)
 {
     struct MsgPort *port = window_get()->UserPort;
+    bool changed = true;
     while (!editor_is_closing()) {
-        window_draw();
+        if (changed)
+            window_draw();
         ULONG signals = Wait(1UL << port->mp_SigBit | SIGBREAKF_CTRL_C);
-        if (signals & SIGBREAKF_CTRL_C)
+        changed = signals & SIGBREAKF_CTRL_C;
+        if (changed)
             editor_close();
         struct IntuiMessage *message;
         while (!editor_is_closing() && (message = (struct IntuiMessage *)GetMsg(port))) {
-            handle(message);
+            changed |= handle(message);
             ReplyMsg((struct Message *)message);
         }
     }
@@ -161,17 +163,21 @@ static int start_from_shell(void)
     return result;
 }
 
-// Started by an icon: ours, or that of a file that names amix as its tool.
+#define MOST_ICONS 10
+
+// Started by an icon: ours, or those of files that name amix as their tool.
 static int start_from_workbench(const struct WBStartup *startup)
 {
-    static char full[512];
-    char *name = full;
-    bool has_file = startup->sm_NumArgs > 1;
-    if (has_file) {
-        const struct WBArg *file = &startup->sm_ArgList[1];
-        has_file = NameFromLock(file->wa_Lock, full, sizeof full) && AddPart(full, (STRPTR)file->wa_Name, sizeof full);
+    static char full[MOST_ICONS][512];
+    char *names[MOST_ICONS];
+    int count = 0;
+    for (int i = 1; i < startup->sm_NumArgs && count < MOST_ICONS; i++) {
+        const struct WBArg *file = &startup->sm_ArgList[i];
+        names[count] = full[count];
+        if (NameFromLock(file->wa_Lock, full[count], sizeof *full) && AddPart(full[count], (STRPTR)file->wa_Name, sizeof *full))
+            count++;
     }
-    return edit(&name, has_file ? 1 : 0);
+    return edit(names, count);
 }
 
 // ---- A stack of our own. The shell gives 4 KB, and that isn't enough.

@@ -96,10 +96,30 @@ keys iX<esc>
 show""")
 def mouse(out):
     clicked, dragged, two = out.screens
-    assert clicked[2] == "   3 int ain(void)" or clicked[2] == "   3 int main(void)"[:8] + "main(void)", clicked
+    assert clicked[2] == "   3 int ain(void)", clicked
     assert dragged[0] == "   1  <stdio.h>", dragged
     assert two[1] == "   2 X" and two[2].startswith("   3 X"), two
-    assert "2/2 sels" in two[-2] or "1/2 sels" in two[-2], two
+    assert "2/2 sels" in two[-2], two
+
+
+@case("""start SYS:amix SYS:many.c
+wheel 10 3 down
+show
+wheel 10 3 up
+show
+keys gg<A-J>oX<esc>
+show""")
+def wheel_and_accent_keys(out):
+    down, up, opened = out.screens
+    assert down[0].startswith("   4 static int number_3("), down
+    assert up[0].startswith("   1 "), up
+    assert opened[1] == "   2 X", opened
+
+
+@case("""start SYS:amix
+show""", ["a1200-3.1"])
+def no_file(out):
+    assert out.screens[0][-1] == "" and "[scratch]" in out.screens[0][-2], out.screens
 
 
 @case(CLIPBOARD + """start SYS:amix SYS:a.c

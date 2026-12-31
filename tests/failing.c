@@ -8,10 +8,13 @@ bool real_platform_close(PlatformFile *file);
 bool real_platform_rename(const char *from, const char *to);
 bool real_platform_delete(const char *path);
 bool real_platform_copy_details(const char *from, const char *to);
+bool real_platform_clipboard_write(const char *text, long len);
+bool real_platform_clipboard_read(Buf *text);
 
 long platform_fail_at;
 long platform_fail_count = 1;
 bool platform_read_fails;
+bool platform_clipboard_fails;
 static bool last_was_made_to_fail;
 
 // Counts one step of saving, and says whether it is the one to fail.
@@ -76,4 +79,14 @@ bool platform_delete(const char *path)
 bool platform_copy_details(const char *from, const char *to)
 {
     return !made_to_fail() && real_platform_copy_details(from, to);
+}
+
+bool platform_clipboard_write(const char *text, long len)
+{
+    return !platform_clipboard_fails && real_platform_clipboard_write(text, len);
+}
+
+bool platform_clipboard_read(Buf *text)
+{
+    return !platform_clipboard_fails && real_platform_clipboard_read(text);
 }

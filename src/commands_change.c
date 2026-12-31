@@ -52,8 +52,12 @@ static bool is_read_only(int name)
 
 const Values *values_in_register(int name)
 {
-    if (!is_read_only(name))
-        return register_get(name);
+    if (!is_read_only(name)) {
+        const Values *kept = register_get(name);
+        if (register_problem())
+            show_error("%s", register_problem());
+        return kept;
+    }
     Values values = {0};
     if (name == CONTENTS_REGISTER)
         values = selected_text();
@@ -74,16 +78,16 @@ static bool yank_selection(void)
         return false;
     }
     Values values = selected_text();
-    if (register_set(current_register(), &values))
-        return true;
-    show_error("Out of memory");
-    return false;
+    bool kept = register_set(current_register(), &values);
+    if (register_problem())
+        show_error("%s", register_problem());
+    return kept;
 }
 
 void yank(void)
 {
     long count = ranges_now()->count;
-    if (yank_selection())
+    if (yank_selection() && !register_problem())
         show_status("yanked %ld selection%s to register %c", count, count == 1 ? "" : "s", current_register());
     exit_select_mode();
 }
@@ -383,6 +387,8 @@ void decrement(void)
 static const Values *values_to_paste(void)
 {
     const Values *values = values_in_register(current_register());
+    if (register_problem())
+        return NULL;
     if (values_count(values) > 0)
         return values;
     show_error("Register %c is empty", current_register());
@@ -491,10 +497,11 @@ void yank_main_to_clipboard(void)
     Values values = {0};
     copy_range(&values.text, range_from(main), range_to(main));
     buf_add(&values.ends, &values.text.len, sizeof(long));
-    if (register_set(CLIPBOARD_REGISTER, &values))
-        show_status("yanked main selection to register %c", CLIPBOARD_REGISTER);
+    register_set(CLIPBOARD_REGISTER, &values);
+    if (register_problem())
+        show_error("%s", register_problem());
     else
-        show_error("Out of memory");
+        show_status("yanked main selection to register %c", CLIPBOARD_REGISTER);
     exit_select_mode();
 }
 

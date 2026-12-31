@@ -5,6 +5,12 @@
 #include "platform.h"
 
 static Values registers[256];
+static const char *problem;
+
+const char *register_problem(void)
+{
+    return problem;
+}
 
 void values_add(Values *values, const char *text, long len)
 {
@@ -29,6 +35,11 @@ void values_free(Values *values)
 {
     buf_free(&values->text);
     buf_free(&values->ends);
+}
+
+static bool is_complete(const Values *values)
+{
+    return !values->text.failed && !values->ends.failed;
 }
 
 static void keep(Values *in, Values *values)
@@ -64,16 +75,22 @@ static Buf joined(const Values *values)
 static void take_from_clipboard(Values *ours)
 {
     Buf theirs = {0};
-    if (platform_clipboard_read(&theirs)) {
-        Buf all = joined(ours);
-        bool same = all.len == theirs.len && (all.len == 0 || memcmp(all.data, theirs.data, all.len) == 0);
-        if (!same && !all.failed) {
-            Values fresh = {0};
-            values_add(&fresh, theirs.data, theirs.len);
+    bool has_text = platform_clipboard_read(&theirs);
+    Buf all = joined(ours);
+    bool same = all.len == theirs.len && (all.len == 0 || memcmp(all.data, theirs.data, all.len) == 0);
+    bool no_memory = theirs.failed || all.failed;
+    if (has_text && !same && !no_memory) {
+        Values fresh = {0};
+        values_add(&fresh, theirs.data, theirs.len);
+        no_memory = !is_complete(&fresh);
+        if (no_memory)
+            values_free(&fresh);
+        else
             keep(ours, &fresh);
-        }
-        buf_free(&all);
     }
+    if (no_memory)
+        problem = "Out of memory reading the clipboard";
+    buf_free(&all);
     buf_free(&theirs);
 }
 
@@ -81,15 +98,16 @@ static void take_from_clipboard(Values *ours)
 
 bool register_set(int name, Values *values)
 {
-    bool complete = !values->text.failed && !values->ends.failed;
+    bool complete = is_complete(values);
+    problem = complete ? NULL : "Out of memory";
     if (!complete || name == NO_REGISTER) {
         values_free(values);
         return complete;
     }
     if (is_clipboard(name)) {
         Buf all = joined(values);
-        if (!all.failed)
-            platform_clipboard_write(all.data, all.len);
+        if (all.failed || !platform_clipboard_write(all.data, all.len))
+            problem = "Copied for amix only: other programs can't see it";
         buf_free(&all);
     }
     keep(&registers[name & 255], values);
@@ -99,6 +117,7 @@ bool register_set(int name, Values *values)
 const Values *register_get(int name)
 {
     Values *values = &registers[name & 255];
+    problem = NULL;
     if (is_clipboard(name))
         take_from_clipboard(values);
     return values;

@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "buffers.h"
+#include "commands.h"
 #include "editor.h"
 
 #define MIN_WIDTH 10
@@ -164,6 +165,16 @@ static View *view_for(Split *split, Document *doc)
     return view;
 }
 
+// The keyboard is about to go to another view.
+static void leave_view(void)
+{
+    if (ed.mode == MODE_INSERT) {
+        leave_insert_mode();
+        document_commit(ed.view);
+    }
+    ed.mode = MODE_NORMAL;
+}
+
 bool show_document(Document *doc)
 {
     Split *split = ed.view->split;
@@ -173,9 +184,9 @@ bool show_document(Document *doc)
     View *view = view_for(split, doc);
     if (!view)
         return false;
+    leave_view();
     split->view = ed.view = view;
     split->last_doc = old;
-    ed.mode = MODE_NORMAL;
     place_view(split);
     if (is_unused_scratch(old) && !is_shown(old))
         remove_document(old);
@@ -186,8 +197,8 @@ void focus_split(Split *split)
 {
     if (split->view == ed.view)
         return;
+    leave_view();
     ed.view = split->view;
-    ed.mode = MODE_NORMAL;
 }
 
 // ---- Adding and removing them
@@ -211,7 +222,7 @@ static void free_split(Split *split)
     mem_free(split);
 }
 
-static void insert_after(Split *split, Split *added)
+static void add_split_after(Split *split, Split *added)
 {
     added->parent = split->parent;
     added->next = split->next;
@@ -277,7 +288,7 @@ static Split *add_split(Split *focus, bool side_by_side)
         focus->parent = holder;
         focus->next = NULL;
     }
-    insert_after(focus, added);
+    add_split_after(focus, added);
     return added;
 }
 

@@ -38,6 +38,9 @@ static int named_key(int code, UWORD qualifiers)
     return 0;
 }
 
+// The last key was a command, so it isn't an accent for the next one.
+static bool was_command;
+
 // What the user's keymap gives for the key. An accent typed before it is
 // taken into account when `message` has one.
 static int characters(const struct IntuiMessage *message, UWORD qualifiers, unsigned char *text)
@@ -47,7 +50,7 @@ static int characters(const struct IntuiMessage *message, UWORD qualifiers, unsi
     event.ie_Class = IECLASS_RAWKEY;
     event.ie_Code = message->Code;
     event.ie_Qualifier = qualifiers;
-    event.ie_EventAddress = *(APTR *)message->IAddress;
+    event.ie_EventAddress = was_command ? NULL : *(APTR *)message->IAddress;
     int count = MapRawKey(&event, (STRPTR)text, MAX_KEYS_AT_ONCE, NULL);
     return count > 0 && text[0] != CSI ? count : 0;
 }
@@ -71,15 +74,14 @@ static int control_key(int c)
     return c == '[' ? KEY_ESC : KEY_CTRL | tolower(c);
 }
 
-int keyboard_read(const struct IntuiMessage *message, int keys[MAX_KEYS_AT_ONCE])
+// Shift, Control, Alt and the Amiga keys by themselves.
+static bool is_qualifier(int code)
 {
-    UWORD qualifiers = message->Qualifier;
-    if (message->Code & IECODE_UP_PREFIX || qualifiers & AMIGA_KEYS)
-        return 0;
-    keys[0] = named_key(message->Code, qualifiers);
-    if (keys[0])
-        return 1;
+    return code >= 0x60 && code <= 0x67;
+}
 
+static int typed_keys(const struct IntuiMessage *message, UWORD qualifiers, int keys[MAX_KEYS_AT_ONCE])
+{
     unsigned char plain[MAX_KEYS_AT_ONCE], text[MAX_KEYS_AT_ONCE];
     bool control = qualifiers & IEQUALIFIER_CONTROL, alt = qualifiers & EITHER_ALT;
     int plain_count = characters(message, qualifiers & ~(IEQUALIFIER_CONTROL | EITHER_ALT), plain);
@@ -94,5 +96,16 @@ int keyboard_read(const struct IntuiMessage *message, int keys[MAX_KEYS_AT_ONCE]
     }
     for (int i = 0; i < count; i++)
         keys[i] = text[i];
+    return count;
+}
+
+int keyboard_read(const struct IntuiMessage *message, int keys[MAX_KEYS_AT_ONCE])
+{
+    UWORD qualifiers = message->Qualifier;
+    if (message->Code & IECODE_UP_PREFIX || is_qualifier(message->Code) || qualifiers & AMIGA_KEYS)
+        return 0;
+    keys[0] = named_key(message->Code, qualifiers);
+    int count = keys[0] ? 1 : typed_keys(message, qualifiers, keys);
+    was_command = count == 1 && keys[0] & KEY_ALT;
     return count;
 }

@@ -7,3 +7,5 @@
 #define platform_rename real_platform_rename
 #define platform_delete real_platform_delete
 #define platform_copy_details real_platform_copy_details
+#define platform_clipboard_write real_platform_clipboard_write
+#define platform_clipboard_read real_platform_clipboard_read
