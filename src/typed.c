@@ -6,12 +6,13 @@
 #include <string.h>
 
 #include "commands.h"
+#include "completion.h"
 #include "prompt.h"
 
-static bool is_called(const TypedCommand *command, const char *name, long len)
+const TypedCommand *const command_lists[] = {file_commands, text_commands, NULL};
+
+bool has_alias(const TypedCommand *command, const char *name, long len)
 {
-    if ((long)strlen(command->name) == len && memcmp(command->name, name, len) == 0)
-        return true;
     for (const char *alias = command->aliases; alias && *alias; alias += strspn(alias, " ")) {
         long alias_len = strcspn(alias, " ");
         if (alias_len == len && memcmp(alias, name, len) == 0)
@@ -21,12 +22,17 @@ static bool is_called(const TypedCommand *command, const char *name, long len)
     return false;
 }
 
-static const TypedCommand *find_command(const char *name, long len)
+static bool is_called(const TypedCommand *command, const char *name, long len)
 {
-    static const TypedCommand *const lists[] = {file_commands, text_commands};
+    bool is_its_name = (long)strlen(command->name) == len && memcmp(command->name, name, len) == 0;
+    return is_its_name || has_alias(command, name, len);
+}
+
+const TypedCommand *find_typed_command(const char *name, long len)
+{
     bool force = len > 0 && name[len - 1] == '!';
-    for (unsigned i = 0; i < sizeof lists / sizeof *lists; i++)
-        for (const TypedCommand *command = lists[i]; command->name; command++)
+    for (int i = 0; command_lists[i]; i++)
+        for (const TypedCommand *command = command_lists[i]; command->name; command++)
             if ((!force || command->force_help) && is_called(command, name, force ? len - 1 : len))
                 return command;
     return NULL;
@@ -58,7 +64,7 @@ static void run_line(const char *text, long len)
         go_to_line_number(atol(text));
         return;
     }
-    const TypedCommand *command = find_command(text, name_len);
+    const TypedCommand *command = find_typed_command(text, name_len);
     CommandLine line;
     if (!command)
         show_error("no such command: '%.*s'", (int)name_len, text);
@@ -69,13 +75,10 @@ static void run_line(const char *text, long len)
     }
 }
 
-static void line_changed(void)
-{
-}
-
 static void line_closed(bool entered)
 {
     Buf line = {0};
+    completion_stop();
     if (entered && prompt_take_entered(&line))
         run_line(line.data, line.len);
     buf_free(&line);
@@ -83,5 +86,6 @@ static void line_closed(bool entered)
 
 void type_command(void)
 {
-    prompt_open(":", COMMAND_REGISTER, line_changed, line_closed);
+    prompt_open(":", COMMAND_REGISTER, completion_restart, line_closed);
+    completion_restart();
 }

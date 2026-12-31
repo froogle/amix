@@ -148,11 +148,22 @@ static void use_value(void *user, const char *path, const char *value, int line)
         entry->mods |= UNDERLINED;
 }
 
+const char *built_in_theme(int number)
+{
+    return number < (int)(sizeof built_in / sizeof *built_in) ? built_in[number].name : NULL;
+}
+
+void themes_folder_name(Buf *name)
+{
+    buf_printf(name, "%sthemes/", platform_settings_folder());
+}
+
 static bool find_text(const char *name, Buf *text)
 {
     Buf path = {0}, reason = {0};
     FileInfo info;
-    buf_printf(&path, "%sthemes/%s.toml", platform_settings_folder(), name);
+    themes_folder_name(&path);
+    buf_printf(&path, "%s.toml", name);
     bool exists = platform_file_info(buf_string(&path), &info) && info.exists;
     bool ok = exists && read_small_file(buf_string(&path), text, &reason);
     if (exists && !ok)

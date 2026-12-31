@@ -46,3 +46,8 @@ const Language *language_named(const char *name)
             return all[i];
     return NULL;
 }
+
+const Language *language_at(int number)
+{
+    return number < COUNT ? all[number] : NULL;
+}

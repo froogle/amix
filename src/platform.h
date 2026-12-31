@@ -30,6 +30,19 @@ bool platform_current_folder(Buf *name);
 bool platform_change_folder(const char *path);
 // Back to the one it was at the start, which must be done before the end.
 void platform_restore_folder(void);
+// While this is false, a disk that isn't there is a failure, and the user isn't
+// asked to put it in. Set it back to true soon.
+void platform_ask_for_disks(bool asks);
+
+// What is in a folder, one at a time and in no order. NULL when it can't be
+// read. "" is the current one. These never ask for a disk.
+typedef struct PlatformFolder PlatformFolder;
+
+PlatformFolder *platform_folder_open(const char *path);
+// NULL when there is no more. The name is good until the next call.
+const char *platform_folder_next(PlatformFolder *folder, bool *is_folder);
+void platform_folder_close(PlatformFolder *folder);
+
 // Another name in the same folder as path.
 bool platform_name_beside(const char *path, const char *name, Buf *result);
 

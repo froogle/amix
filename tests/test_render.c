@@ -494,6 +494,54 @@ static void which_keys_can_follow(void)
         }
 }
 
+static void what_tab_offers(void)
+{
+    start("one\n", 45, 14);
+    press(":set-");
+    check_screen_row(11, "");
+    for (int i = 0; i < TICKS_BEFORE_HINTS; i++)
+        editor_tick();
+    check_screen_row(11, "");
+    check_screen_row(12, "set-language  set-option");
+    check_screen_row(13, ":set-");
+    press("<tab>");
+    // What it does, in as many rows as that takes.
+    check_screen_row(7, "+-------------------------------------------+");
+    check_screen_row(8, "| Set the language of current buffer (show  |");
+    check_screen_row(9, "| current language if no value specified).  |");
+    check_screen_row(10, "| Aliases: lang                             |");
+    check_screen_row(11, "+-------------------------------------------+");
+    check_screen_row(12, "set-language  set-option");
+    check(style_at(0, 12).bg != style_at(14, 12).bg && style_at(0, 12).fg == style_at(14, 12).bg);
+    press("<tab>");
+    check(style_at(0, 12).bg != style_at(14, 12).bg && style_at(14, 12).fg == style_at(0, 12).bg);
+    press("<esc>");
+    check_screen_row(12, " NOR  [scratch]                   1 sel  1:1");
+    stop();
+    // Down the columns, ten rows at a time.
+    start("one\n", 60, 24);
+    press(":<tab>");
+    check_screen_row(13, "quit                      buffer-previous");
+    check_screen_row(22, "buffer-next               write-all!");
+    for (int i = 0; i < 20; i++)
+        press("<tab>");
+    check_screen_row(13, "write-quit-all            vsplit-new");
+    press("!");
+    stop();
+    // Any size.
+    for (int width = 1; width < 50; width += 3)
+        for (int height = 2; height < 20; height++) {
+            start("one\n", width, height);
+            press(":w<tab>");
+            render(&grid);
+            press("<C-u>");
+            while (editor_wants_ticks())
+                editor_tick();
+            render(&grid);
+            stop();
+        }
+}
+
 static void labels_on_words(void)
 {
     start("one a (two)\n\tthree\n", 40, 6);
@@ -539,5 +587,6 @@ void tests(void)
     colours_in_two_splits();
     underlines_that_stop();
     which_keys_can_follow();
+    what_tab_offers();
     labels_on_words();
 }

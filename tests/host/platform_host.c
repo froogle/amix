@@ -1,6 +1,7 @@
 // The platform on Linux, for tests.
 #include "platform.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>
@@ -104,6 +105,46 @@ void platform_restore_folder(void)
 {
     if (first_folder[0] && chdir(first_folder) == 0)
         first_folder[0] = '\0';
+}
+
+void platform_ask_for_disks(bool asks)
+{
+    (void)asks;
+}
+
+struct PlatformFolder {
+    DIR *dir;
+};
+
+PlatformFolder *platform_folder_open(const char *path)
+{
+    DIR *dir = opendir(*path ? path : ".");
+    PlatformFolder *folder = dir ? mem_get(sizeof *folder) : NULL;
+    worked(dir != NULL);
+    if (folder)
+        folder->dir = dir;
+    else if (dir)
+        closedir(dir);
+    return folder;
+}
+
+const char *platform_folder_next(PlatformFolder *folder, bool *is_folder)
+{
+    struct dirent *entry;
+    struct stat st;
+    do
+        entry = readdir(folder->dir);
+    while (entry && (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0));
+    if (!entry)
+        return NULL;
+    *is_folder = fstatat(dirfd(folder->dir), entry->d_name, &st, 0) == 0 && S_ISDIR(st.st_mode);
+    return entry->d_name;
+}
+
+void platform_folder_close(PlatformFolder *folder)
+{
+    closedir(folder->dir);
+    mem_free(folder);
 }
 
 bool platform_name_beside(const char *path, const char *name, Buf *result)

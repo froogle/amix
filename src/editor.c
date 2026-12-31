@@ -6,6 +6,7 @@
 
 #include "buffers.h"
 #include "commands.h"
+#include "completion.h"
 #include "files.h"
 #include "prompt.h"
 #include "registers.h"
@@ -374,12 +375,15 @@ void editor_key(int key)
 
 bool editor_wants_ticks(void)
 {
-    return hints_exist() && ed.ticks_rested < TICKS_BEFORE_HINTS;
+    return (hints_exist() || completion_is_wanted()) && ed.ticks_rested < TICKS_BEFORE_HINTS;
 }
 
 bool editor_tick(void)
 {
-    return editor_wants_ticks() && ++ed.ticks_rested == TICKS_BEFORE_HINTS;
+    bool is_due = editor_wants_ticks() && ++ed.ticks_rested == TICKS_BEFORE_HINTS;
+    if (is_due && completion_is_wanted())
+        return completion_start();
+    return is_due;
 }
 
 // ---- Work that can wait
@@ -402,13 +406,15 @@ static View *view_to_colour(void)
 
 bool editor_has_work(void)
 {
-    return pattern_has_work() || view_to_colour() != NULL;
+    return pattern_has_work() || completion_has_work() || view_to_colour() != NULL;
 }
 
 bool editor_work(void)
 {
     if (pattern_has_work())
         return pattern_work();
+    if (completion_has_work())
+        return completion_work();
     View *view = view_to_colour();
     if (!view)
         return false;

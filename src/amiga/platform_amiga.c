@@ -1,6 +1,7 @@
 // Files on AmigaOS, through dos.library.
 #include "../platform.h"
 
+#include <dos/dosextens.h>
 #include <proto/dos.h>
 #include <proto/exec.h>
 #include <proto/utility.h>
@@ -181,6 +182,64 @@ void platform_restore_folder(void)
     if (has_changed_folder)
         UnLock(CurrentDir(first_folder));
     has_changed_folder = false;
+}
+
+struct PlatformFolder {
+    BPTR lock;
+    struct FileInfoBlock *info;
+};
+
+static APTR window_for_questions;
+
+void platform_ask_for_disks(bool asks)
+{
+    struct Process *process = (struct Process *)FindTask(NULL);
+    if (!asks)
+        window_for_questions = process->pr_WindowPtr;
+    process->pr_WindowPtr = asks ? window_for_questions : (APTR)-1;
+}
+
+PlatformFolder *platform_folder_open(const char *path)
+{
+    platform_ask_for_disks(false);
+    PlatformFolder *folder = mem_get(sizeof *folder);
+    if (folder) {
+        folder->info = NULL;
+        folder->lock = Lock(path, SHARED_LOCK);
+        bool ok = worked(folder->lock) && examine(folder->lock, &folder->info);
+        if (ok)
+            ok = folder->info->fib_DirEntryType > 0 || failed_with(ERROR_OBJECT_WRONG_TYPE);
+        if (!ok) {
+            platform_folder_close(folder);
+            folder = NULL;
+        }
+    }
+    platform_ask_for_disks(true);
+    return folder;
+}
+
+const char *platform_folder_next(PlatformFolder *folder, bool *is_folder)
+{
+    platform_ask_for_disks(false);
+    bool ok = ExNext(folder->lock, folder->info);
+    if (ok)
+        *is_folder = folder->info->fib_DirEntryType > 0;
+    if (ok && folder->info->fib_DirEntryType == ST_SOFTLINK) {
+        FileInfo target;
+        BPTR here = CurrentDir(folder->lock);
+        *is_folder = platform_file_info(folder->info->fib_FileName, &target) && target.is_folder;
+        CurrentDir(here);
+    }
+    platform_ask_for_disks(true);
+    return ok ? (const char *)folder->info->fib_FileName : NULL;
+}
+
+void platform_folder_close(PlatformFolder *folder)
+{
+    if (folder->info)
+        FreeDosObject(DOS_FIB, folder->info);
+    UnLock(folder->lock);
+    mem_free(folder);
 }
 
 bool platform_name_beside(const char *path, const char *name, Buf *result)

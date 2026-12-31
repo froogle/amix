@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "commands.h"
+#include "completion.h"
 
 Prompt prompt;
 
@@ -49,6 +50,17 @@ bool prompt_take_entered(Buf *line)
 }
 
 // ---- Changing the line
+
+void prompt_show_line(const Buf *line)
+{
+    if (!buf_reserve(&prompt.line, line->len)) {
+        prompt.line.failed = false; // it still has what was there
+        return;
+    }
+    buf_clear(&prompt.line);
+    buf_add(&prompt.line, line->data, line->len);
+    prompt.cursor = line->len;
+}
 
 static void insert(const char *text, long len)
 {
@@ -164,7 +176,14 @@ void prompt_key(int key)
         prompt_cancel();
         return;
     case KEY_ENTER:
-        close_prompt(true);
+        if (!completion_enters_folder())
+            close_prompt(true);
+        return;
+    case KEY_TAB:
+        completion_step(1);
+        return;
+    case KEY_SHIFT | KEY_TAB:
+        completion_step(-1);
         return;
     case KEY_LEFT:
     case CTRL('b'):

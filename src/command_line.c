@@ -113,7 +113,7 @@ static bool is_quote(char c)
 }
 
 // The word at `at`. Two quotes inside a quoted one stand for one.
-static long add_word(Buf *to, const char *text, long len, long at)
+static long add_word(Buf *to, const char *text, long len, long at, bool expands)
 {
     char quote = is_quote(text[at]) ? text[at] : 0;
     if (quote)
@@ -124,7 +124,7 @@ static long add_word(Buf *to, const char *text, long len, long at)
             at++;
         else if (ends)
             return quote ? at + 1 : at;
-        if (quote == '\'' || quote == '`')
+        if (!expands || quote == '\'' || quote == '`')
             buf_add_char(to, text[at++]);
         else
             at = add_expanded(to, text, len, at);
@@ -156,7 +156,7 @@ bool command_line_read(CommandLine *line, const char *text, long len, bool is_ra
             while (at >= 0 && at < len)
                 at = add_expanded(&line->text, text, len, at);
         else
-            at = add_word(&line->text, text, len, at);
+            at = add_word(&line->text, text, len, at, true);
         buf_add_char(&line->text, '\0');
     }
     if (line->text.failed)
@@ -168,6 +168,21 @@ bool command_line_read(CommandLine *line, const char *text, long len, bool is_ra
     for (int i = 0; i < line->count; i++)
         line->words[i] = line->text.data + starts[i];
     return true;
+}
+
+void last_word_read(LastWord *word, const char *text, long len)
+{
+    long at = skip_blanks(text, len, command_name_length(text, len));
+    *word = (LastWord){.start = at};
+    while (at < len) {
+        long end = add_word(&word->text, text, len, at, false);
+        if (end == len)
+            return;
+        buf_clear(&word->text);
+        at = skip_blanks(text, len, end);
+        word->start = at;
+        word->number++;
+    }
 }
 
 void command_line_free(CommandLine *line)

@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "buffers.h"
+#include "completion.h"
 #include "editor.h"
 #include "hints.h"
 #include "labels.h"
@@ -445,6 +446,28 @@ static int longer(int a, const char *text)
     return a > b ? a : b;
 }
 
+static Style box_text_style(void)
+{
+    Style style = styled(UI_HINTS);
+    int wanted = theme.styles[UI_HINTS_TEXT].fg;
+    style.fg = wanted ? wanted : style.fg;
+    return style;
+}
+
+// From corner to corner, edges and all.
+static void draw_box(Grid *grid, int left, int top, int right, int bottom)
+{
+    Style style = styled(UI_HINTS);
+    for (int y = top; y <= bottom; y++) {
+        bool is_edge = y == top || y == bottom;
+        fill(grid, left, y, right, style);
+        for (int x = left; is_edge && x < right; x++)
+            put(grid, x, y, '-', style);
+        put(grid, left, y, is_edge ? '+' : '|', style);
+        put(grid, right, y, is_edge ? '+' : '|', style);
+    }
+}
+
 // In the lower right corner, just above the status line. What doesn't fit on
 // the left or at the bottom is left out.
 static void draw_hints(Grid *grid)
@@ -463,23 +486,93 @@ static void draw_hints(Grid *grid)
     int top = bottom - hints.count - 1;
     if (top < 0)
         top = 0;
-    Style border = styled(UI_HINTS), text = border;
-    Style wanted = theme.styles[UI_HINTS_TEXT];
-    text.fg = wanted.fg ? wanted.fg : text.fg;
-    for (int y = top; y <= bottom; y++) {
-        bool is_edge = y == top || y == bottom;
-        fill(grid, left, y, right, border);
-        for (int x = left; is_edge && x < right; x++)
-            put(grid, x, y, '-', border);
-        put(grid, left, y, is_edge ? '+' : '|', border);
-        put(grid, right, y, is_edge ? '+' : '|', border);
-        int row = y - top - 1;
-        if (is_edge || row >= hints.count)
-            continue;
-        put_text(grid, left + 2, y, right, hints.rows[row].keys, text);
-        put_text(grid, left + 2 + keys_width + 2, y, right, hints.rows[row].help, text);
+    draw_box(grid, left, top, right, bottom);
+    for (int row = 0; row < hints.count && top + 1 + row < bottom; row++) {
+        put_text(grid, left + 2, top + 1 + row, right, hints.rows[row].keys, box_text_style());
+        put_text(grid, left + 2 + keys_width + 2, top + 1 + row, right, hints.rows[row].help, box_text_style());
     }
-    put_text(grid, left + 1, top, right, hints.title, border);
+    put_text(grid, left + 1, top, right, hints.title, styled(UI_HINTS));
+}
+
+// ---- What Tab offers
+
+#define MOST_CHOICE_ROWS 10
+
+// How much of the text goes on one row, broken at a blank if it has one.
+static int row_length(const char *text, int width)
+{
+    int len = strlen(text);
+    if (len <= width)
+        return len;
+    for (int end = width; end > 0; end--)
+        if (text[end] == ' ')
+            return end;
+    return width;
+}
+
+static const char *next_row(const char *text, int width)
+{
+    text += row_length(text, width);
+    return *text == ' ' ? text + 1 : text;
+}
+
+// In columns, down to the row above the prompt. Returns the highest row.
+static int draw_choices(Grid *grid, const Completion *completion)
+{
+    int bottom = grid->height - 2, width = 0;
+    for (int i = 0; i < completion->count; i++)
+        width = longer(width, completion_name(i));
+    width += 2;
+    int columns = width < grid->width ? grid->width / width : 1;
+    int rows = (completion->count + columns - 1) / columns;
+    int most = bottom < MOST_CHOICE_ROWS ? bottom : MOST_CHOICE_ROWS;
+    if (rows > most)
+        rows = most;
+    if (rows <= 0)
+        return bottom + 1;
+    int top = bottom - rows + 1, page = rows * columns;
+    int first = completion->chosen > 0 ? completion->chosen / page * page : 0;
+    for (int y = top; y <= bottom; y++)
+        fill(grid, 0, y, grid->width, styled(UI_HINTS));
+    for (int i = 0; i < page && first + i < completion->count; i++) {
+        Style style = box_text_style();
+        // Reversed, unlike Helix, so that four colours are enough to see it.
+        if (first + i == completion->chosen)
+            style.mods ^= REVERSED;
+        put_text(grid, i / rows * width, top + i % rows, grid->width, completion_name(first + i), style);
+    }
+    return top;
+}
+
+static void draw_command_help(Grid *grid, const Completion *completion, int bottom)
+{
+    const TypedCommand *command = completion->command;
+    const char *help = completion->force ? command->force_help : command->help;
+    int width = grid->width - 4, rows = command->aliases ? 1 : 0;
+    if (width < 10)
+        return;
+    for (const char *text = help; *text; text = next_row(text, width))
+        rows++;
+    int y = bottom - rows - 1;
+    if (y < 0)
+        return;
+    draw_box(grid, 0, y, grid->width - 1, bottom);
+    for (const char *text = help; *text; text = next_row(text, width))
+        put_text(grid, 2, ++y, 2 + row_length(text, width), text, box_text_style());
+    if (command->aliases) {
+        int x = put_text(grid, 2, ++y, 2 + width, "Aliases: ", box_text_style());
+        put_text(grid, x, y, 2 + width, command->aliases, box_text_style());
+    }
+}
+
+static void draw_completion(Grid *grid)
+{
+    Completion completion;
+    if (!completion_shown(&completion))
+        return;
+    int top = draw_choices(grid, &completion);
+    if (completion.command)
+        draw_command_help(grid, &completion, top - 1);
 }
 
 void render(Grid *grid)
@@ -499,6 +592,7 @@ void render(Grid *grid)
             put(grid, view->x + view->width, y, '|', styled(UI_WINDOW));
     }
     draw_hints(grid);
+    draw_completion(grid);
     // Last, so that a window too small for everything still shows messages.
     fill(grid, 0, grid->height - 1, grid->width, plain());
     draw_message_row(grid);

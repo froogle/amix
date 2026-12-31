@@ -16,6 +16,15 @@ typedef struct {
 // Where the name of the command ends.
 long command_name_length(const char *text, long len);
 
+// The word that is being typed at the end of the line, which may be empty.
+typedef struct {
+    long start; // where it begins in the line, with its quote
+    int number; // how many words there are before it
+    Buf text;   // without its quotes, and with nothing put in for %{...}
+} LastWord;
+
+void last_word_read(LastWord *word, const char *text, long len);
+
 // Take the words after the name. Quotes ' " ` keep blanks in a word, and
 // %{buffer_name} and such stand for something. A raw line is one word, quotes
 // and all. Says false, with a message, when something is wrong.

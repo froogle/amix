@@ -293,6 +293,38 @@ def boxes_and_labels(out):
     assert out.times[1] <= (1200 if slow else 500), out.times
 
 
+# A disk that isn't there must not bring up a question, which would stop amix.
+@case("""start SYS:amix SYS:a.c
+keys :o nosuch:x
+wait 50
+show
+keys <C-u>o SYS:man
+wait 50
+picture completion
+show
+time 1 <tab>
+keys <ret>
+show
+time 1 :<tab>
+time 1 <tab>
+keys <esc>:q<ret>
+gone
+state
+start SYS:amix SYS:a.c
+keys :q<ret>
+gone
+state""", SLOW)
+def completing(out):
+    slow = "a600" in out.machine
+    missing, files, opened = out.screens
+    assert missing[-1].rstrip() == ":o nosuch:x" and "Open a file from disk" in "".join(missing), missing
+    assert files[-2].rstrip() == "many.c", files
+    assert opened[0].startswith("   1 static int number_0"), opened
+    chosen, listed, next_one = out.times
+    assert listed <= (1200 if slow else 500) and max(chosen, next_one) <= (400 if slow else 150), out.times
+    assert out.states[0] == out.states[1], out.states
+
+
 @case("""start SYS:amix SYS:many.c
 keys /NUMBER_399<backspace>8
 show

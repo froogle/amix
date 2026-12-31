@@ -23,6 +23,9 @@ const Language *language_for(const char *path);
 // NULL when there is none with this name.
 const Language *language_named(const char *name);
 
+// All of them. NULL after the last.
+const Language *language_at(int number);
+
 extern const Language language_text, language_c, language_cpp, language_python;
 
 #endif

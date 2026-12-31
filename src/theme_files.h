@@ -10,4 +10,9 @@
 // what is wrong with a theme that is used all the same.
 bool theme_load(const char *name, Buf *problem);
 
+// The themes that amix has in itself. NULL after the last.
+const char *built_in_theme(int number);
+// Where the others are. Ends so that a name can follow.
+void themes_folder_name(Buf *name);
+
 #endif

@@ -24,6 +24,8 @@ void prompt_key(int key);
 // For when Enter closed it: what was typed, or else the last thing that was
 // before. It becomes the newest in the history. False when there is nothing.
 bool prompt_take_entered(Buf *line);
+// Put this in the line without saying that it changed.
+void prompt_show_line(const Buf *line);
 // As Esc does. Nothing happens when it isn't open.
 void prompt_cancel(void);
 // True when Alt with this letter is one of its keys.
