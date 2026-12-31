@@ -11,13 +11,14 @@
 static Regex *regex; // of the search that goes on, or the last one
 static Search search;
 static bool is_searching;
+static bool is_shown; // what it found is selected
 
 static void stop_searching(void)
 {
     selection_free(&search.result);
     regex_free(regex);
     regex = NULL;
-    is_searching = false;
+    is_searching = is_shown = false;
 }
 
 // As Helix does unless told otherwise, capitals count only when you type one.
@@ -73,8 +74,11 @@ static void show_result(void)
     put_back();
     if (search.result.count == 0 && !search.result.failed)
         return;
+    is_shown = !search.result.failed;
     set_selection(&search.result);
     search.result = (Selection){0};
+    if (!is_shown)
+        stop_searching(); // so that Enter tries again, and says what is wrong
     if (asked.kind == FIND_NEXT || asked.kind == FIND_PREVIOUS)
         scroll_to_found(ed.view);
     else
@@ -124,13 +128,17 @@ static const char *nothing_found(void)
 static void use_pattern(const char *pattern, long len)
 {
     const char *problem;
-    if (!start_searching(asked.kind, asked.extend, pattern, len, &asked.before, &problem)) {
+    // It may have begun while the pattern was typed.
+    bool has_begun = regex != NULL;
+    if (!has_begun && !start_searching(asked.kind, asked.extend, pattern, len, &asked.before, &problem)) {
         put_back();
         show_error("Bad pattern: %s", problem);
         return;
     }
     if (asked.kind == FIND_NEXT || asked.kind == FIND_PREVIOUS)
         ed.search_register = prompt.history;
+    if (is_shown)
+        return;
     search_to_the_end();
     bool found = search.result.count > 0 || search.result.failed;
     show_result();
@@ -211,11 +219,15 @@ static void search_again(SearchKind kind)
     if (values_count(values) == 0)
         return;
     const char *pattern = values_get(values, 0, &len), *problem;
+    if (!start_searching(kind, is_extending(), pattern, len, &ed.view->selection, &problem)) {
+        show_error("Bad pattern: %s", problem);
+        return;
+    }
+    // Going round and round in the file leads to the same places, so a big
+    // count only needs what is left after whole rounds.
+    Range seen = selection_primary(&ed.view->selection);
+    long since_seen = 0, next_to_keep = 1;
     for (long count = repeat_count(); count > 0; count--) {
-        if (!start_searching(kind, is_extending(), pattern, len, &ed.view->selection, &problem)) {
-            show_error("Bad pattern: %s", problem);
-            return;
-        }
         search_to_the_end();
         bool found = search.result.count > 0 || search.result.failed;
         if (!found) {
@@ -226,6 +238,17 @@ static void search_again(SearchKind kind)
             show_status("Wrapped around document");
         set_selection(&search.result);
         search.result = (Selection){0};
+        Range now = selection_primary(&ed.view->selection);
+        since_seen++;
+        if (now.anchor == seen.anchor && now.head == seen.head) {
+            count = (count - 1) % since_seen + 1;
+        } else if (since_seen == next_to_keep) {
+            seen = now;
+            since_seen = 0;
+            next_to_keep *= 2;
+        }
+        search_begin(&search, kind, is_extending(), regex, current_text(), &ed.view->selection);
+        is_searching = true;
     }
     stop_searching();
     scroll_to_found(ed.view);

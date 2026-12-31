@@ -78,7 +78,7 @@ static void rewriting(void)
     check_keys("#[a1|]#", "<C-a>", "#[a1|]#");
     check_keys("#[a|]#\n   b\n", "J", "#[a|]# b\n");
     check_keys("#[a\n\n  b|]#\n", "<A-J>", "a#[ |]#b\n");
-    check_keys("a #[b\nc|]# #(d|)#", "&", "a #[b\nc|]# #(d|)#");
+    check_keys("#[a\n|]##(b|)#cd", "&", "#[a\n|]##(b|)#cd");
     check_keys("a #[=|]# 1\nbcd #(=|)# 2", "&", "a   #[=|]# 1\nbcd #(=|)# 2");
 }
 

@@ -147,6 +147,17 @@ static void line_breaks(void)
     check_matches("\\n", "a\r\nb\n", "a[\r\n]b[\n]");
     check_matches("[^a]", "a\r\nb", "a[\r\n][b]");
     check_matches("^", "a\r\nb", "[]a\r\n[]b");
+    check_matches("x*", "ab\r\ncd", "[]a[]b[][\r\n][]c[]d[]");
+}
+
+static void which_match_and_where_flags_end(void)
+{
+    // Once one is found, none that starts later counts.
+    check_matches("a(?:bcx)?|c", "abcd", "[a]b[c]d");
+    check_matches("(?U)a+", "aaa", "[a][a][a]");
+    check_matches("(?U:a+)a+", "aaaa", "[aaaa]");
+    check_matches("(?s:a.)b.", "a\nb\naxbx", "a\nb\n[axbx]");
+    check_matches("(?-m:^a)|^b", "a\na\nb", "[a]\na\n[b]");
 }
 
 static void bad_patterns(void)
@@ -239,6 +250,7 @@ void tests(void)
     nothing_at_all();
     places();
     line_breaks();
+    which_match_and_where_flags_end();
     bad_patterns();
     slow_patterns();
     only_part_of_a_text();

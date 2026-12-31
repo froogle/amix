@@ -109,10 +109,15 @@ static void insert_word_under_cursor(void)
 
 // ---- Keys
 
+static bool ends_word(char c)
+{
+    return is_blank_char((unsigned char)c) || c == '/' || c == ':';
+}
+
 static long word_back(void)
 {
     long at = prompt.cursor > 0 ? prompt.cursor - 1 : 0;
-    while (at > 0 && !is_blank_char((unsigned char)prompt.line.data[at - 1]))
+    while (at > 0 && !ends_word(prompt.line.data[at - 1]))
         at--;
     return at;
 }
@@ -120,7 +125,7 @@ static long word_back(void)
 static long word_ahead(void)
 {
     long at = prompt.cursor;
-    while (at < prompt.line.len && !is_blank_char((unsigned char)prompt.line.data[at]))
+    while (at < prompt.line.len && !ends_word(prompt.line.data[at]))
         at++;
     return at < prompt.line.len ? at + 1 : at;
 }

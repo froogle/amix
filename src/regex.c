@@ -826,8 +826,9 @@ SearchState regex_search_next(RegexSearch *s, long *budget)
             s->pos = s->end + 1;
             continue;
         }
+        s->last_end = s->end;
         take_whole_line_break(s);
-        s->pos = s->last_end = s->end;
+        s->pos = s->end;
         return SEARCH_FOUND;
     }
 }

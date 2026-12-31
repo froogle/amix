@@ -50,6 +50,7 @@ static void small_and_capital(void)
 {
     check_keys("#[x|]# AB Ab ab", "/ab<ret>", "x #[AB|]# Ab ab");
     check_keys("#[x|]# AB Ab ab", "/Ab<ret>", "x AB #[Ab|]# ab");
+    check_keys("#[x|]# \xe9 \xc9", "/\xc9<ret>", "x \xe9 #[\xc9|]#");
 }
 
 static void several_selections(void)
@@ -66,6 +67,10 @@ static void searching_for_the_selection(void)
     check_keys("#[ab|]# abc ab", "<A-*>n", "ab #[ab|]#c ab");
     check_keys("#[a.b|]# acb a.b", "*n", "a.b acb #[a.b|]#");
     check_keys("#[a|]# #(b|)# b", "*,n", "a #[b|]# b");
+    check_keys("#[a+b|]# aab a+b", "*n", "a+b aab #[a+b|]#");
+    check_keys("a#[b|]# ab b", "*n", "ab a#[b|]# b");
+    check_keys("#[a|]#b ab a", "*n", "ab #[a|]#b a");
+    check_keys("#[a|]# x a", "/x<ret>gg\"a*n", "a x #[a|]#");
     check_says("#[a|]# #(b|)# #(b|)#", "*", "register '/' set to '\\ba\\b|\\bb\\b'");
     check_keys("#[ab|]# x ab", "\"a*/x<ret>\"an", "ab x #[ab|]#");
     // n goes on with the register that was used last.
@@ -85,6 +90,7 @@ static void selecting(void)
     check_keys("#[ab ab|]# ab", "sab<ret>", "#[ab|]# #(ab|)# ab");
     check_keys("#[a|]#b\ncd", "%s^<ret>", "#[a|]#b\n#(c|)#d");
     check_keys("#[ab|]# ab", "sb$<ret>", "#[ab|]# ab");
+    check_keys("#[ab|]#\ncd", "s$<ret>", "#[ab|]#\ncd");
     check_says("#[ab|]#", "sx<ret>", "nothing selected");
     check_keys("#[a b  c|]#", "S <ret>", "#[a|]# #(b|)# #( |)##(c|)#");
     check_keys("#[a, b|]##(, c|)#", "S, <ret>", "#[a|]#, #(b|)##(,|)# #(c|)#");
@@ -117,6 +123,8 @@ static void editing_the_line(void)
         {"ab cd ef<A-b>x", "ab cd xef"},
         {"ab cd ef<A-b><A-b><A-f>x", "ab cd xef"},
         {"ab cd <C-w>x", "ab x"},
+        {"ab/cd<C-w>x", "ab/x"},
+        {"ab:cd<home><A-f>x", "ab:xcd"},
         {"ab cd<home><A-d>", "cd"},
         {"ab cd<left><C-u>", "d"},
         {"ab cd<left><C-k>", "ab c"},
@@ -135,6 +143,14 @@ static void editing_the_line(void)
         check_text(buf_string(&prompt.line), cases[i].line);
         close_editor();
     }
+}
+
+static void no_word_under_the_cursor(void)
+{
+    open_marked("a#[ |]#b");
+    press("/<C-s>x");
+    check_text(buf_string(&prompt.line), "x");
+    close_editor();
 }
 
 static void lines_entered_before(void)
@@ -245,6 +261,30 @@ static void scrolling(void)
     buf_free(&text);
 }
 
+static void escape_puts_the_view_back(void)
+{
+    Buf text = {0};
+    for (int i = 0; i < 200; i++)
+        buf_printf(&text, "%d\n", i);
+    editor_init(40, 42);
+    show_document(add_document(buf_string(&text), text.len));
+    press("100gg");
+    long top = ed.view->top;
+    press("/190");
+    check(ed.view->top != top);
+    press("<esc>");
+    check(ed.view->top == top);
+    close_editor();
+    buf_free(&text);
+}
+
+static void a_huge_count(void)
+{
+    check_keys("#[x|]# a a a", "/a<ret>99999n", "x #[a|]# a a");
+    check_keys("#[x|]# a a a", "/a<ret>99999N", "x #[a|]# a a");
+    check_keys("#[x|]# a a a", "/a<ret>v99998n", "x #(a|)# #(a|)# #[a|]#");
+}
+
 static void other_things_meanwhile(void)
 {
     open_marked("#[a|]#b\nab ab");
@@ -319,10 +359,13 @@ void tests(void)
     selecting();
     bad_patterns();
     editing_the_line();
+    no_word_under_the_cursor();
     lines_entered_before();
     live_preview();
     a_big_text();
     scrolling();
+    escape_puts_the_view_back();
+    a_huge_count();
     other_things_meanwhile();
     in_a_macro();
     no_memory();
