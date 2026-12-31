@@ -90,6 +90,8 @@ void show_error(const char *format, ...) __attribute__((format(printf, 1, 2)));
 // Make the edits, then free them. Shows a message if there was no memory.
 bool apply_edits(EditList *edits, Selection *after);
 void enter_insert_mode(void);
+// As its key does.
+void run_command(void (*run)(void));
 void insert_key(int key);
 // The register for this command.
 int current_register(void);

@@ -332,6 +332,31 @@ static void no_room_for_new_lines(void)
     close_editor();
 }
 
+static void block_comments(void)
+{
+    check_c("#[a |]#b\n", "<space>C", "#[/* a */|]# b\n");
+    check_c("#[/* a */|]# b\n", "<space>C", "#[a|]# b\n");
+    check_c("#[/*a*/|]# b\n", "<space>C", "#[a|]# b\n");
+    check_c("#[/*/|]#\n", "<space>C", "#[/* /*/ */|]#\n");
+    check_c("#[/**/|]#a\n", "<space>C", "#[a|]#\n");
+    check_c("#[a\n\nb\n|]#c\n", "<space>C", "#[/* a\n\nb */|]#\nc\n");
+    check_c("a#[ |]#b\n", "<space>C", "a#[ |]#b\n");
+    check_c("#[|abc]# d\n", "<space>C", "#[/* abc */|]# d\n");
+    // All of them are in one, or those that aren't get one.
+    check_c("#[/* a */|]# #(/* b */|)#\n", "<space>C", "#[a|]# #(b|)#\n");
+    check_c("#[/* a */|]# #(b|)#\n", "<space>C", "#[/* a */|]# #(/* b */|)#\n");
+    check_c("#[a|]#\r\nb\r\n", "x<space>C", "#[/* a */|]#\r\nb\r\n");
+    // C-c takes away what is there, and makes the other kind.
+    check_c("/* #[a|]# */\n", "<C-c>", "#[a|]#\n");
+    check_c("#[/* a */|]# b\n", "<space>c", "#[a|]# b\n");
+    check_c("#[/* a */|]#\n", "<space><A-c>", "// #[/* a */|]#\n");
+    check_c("#[/* a */\n\n/* b */|]#\n", "<C-c>", "#[a\n\nb|]#\n");
+    check_c("#[/* a */\nb|]#\n", "<C-c>", "// #[/* a */\n// b|]#\n");
+    // Python has none, and plain text has these.
+    check_python("#[a|]# b\n", "<space>C", "# #[a|]# b\n");
+    check_keys("#[a|]# b\n", "<space>C", "#[/* a */|]# b\n");
+}
+
 void tests(void)
 {
     typing_text();
@@ -366,4 +391,5 @@ void tests(void)
     several_on_one_line();
     utf8_is_left_alone();
     no_room_for_new_lines();
+    block_comments();
 }

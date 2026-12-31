@@ -91,3 +91,18 @@ void type_command(void)
     prompt_open(":", COMMAND_REGISTER, completion_restart, line_closed);
     completion_restart();
 }
+
+void run_or_type_command(const char *name)
+{
+    if (find_typed_command(name, strlen(name))->least == 0) {
+        run_line(name, strlen(name));
+        return;
+    }
+    Buf line = {0};
+    type_command();
+    buf_add_string(&line, name);
+    buf_add_char(&line, ' ');
+    prompt_show_line(&line);
+    completion_restart();
+    buf_free(&line);
+}

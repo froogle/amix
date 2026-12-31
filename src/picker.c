@@ -24,7 +24,9 @@ static Buf items, texts;
 static Buf fits[WAYS];
 static long filtered;  // how many items were looked at for these
 static bool is_finding; // the kind has more to list
+static bool is_new_pattern; // nobody looked for it yet
 static bool has_failed; // there was no memory
+static long chosen_before;  // to get back to once there are so many, or 0
 static Buf typed;       // as it was when the picker was closed
 static long drawn_count; // how many fitted when the window was last drawn
 
@@ -42,8 +44,9 @@ static void empty_list(void)
     for (int i = 0; i < WAYS; i++)
         buf_free(&fits[i]);
     picker.count = picker.fitting = picker.chosen = filtered = drawn_count = 0;
-    picker.name_width = 0;
-    has_failed = false;
+    picker.name_width = picker.more_width = 0;
+    has_failed = is_new_pattern = false;
+    chosen_before = 0;
 }
 
 bool picker_add(const char *name, const char *more, long line, const void *what)
@@ -64,6 +67,8 @@ bool picker_add(const char *name, const char *more, long line, const void *what)
     picker.count++;
     if (len > picker.name_width)
         picker.name_width = len;
+    if ((long)strlen(more) > picker.more_width)
+        picker.more_width = strlen(more);
     return true;
 }
 
@@ -143,7 +148,8 @@ static void filter_one(char *words)
 static void filter_some(long most)
 {
     static char none[1];
-    char *words = *buf_string(&prompt.line) ? prompt.line.data : none;
+    bool picks = !picker.kind->search && *buf_string(&prompt.line);
+    char *words = picks ? prompt.line.data : none;
     for (; most > 0 && is_filtering() && !has_failed; most--)
         filter_one(words);
 }
@@ -177,12 +183,21 @@ static void show_chosen(void)
 
 bool picker_waits_for_rest(void)
 {
-    return picker.is_open && preview_waits_for_rest();
+    return picker.is_open && (is_new_pattern || preview_waits_for_rest());
+}
+
+static void search(void)
+{
+    is_new_pattern = false;
+    is_finding = picker.kind->search(buf_string(&prompt.line));
 }
 
 void picker_rested(void)
 {
-    preview_start();
+    if (is_new_pattern)
+        search();
+    else
+        preview_start();
 }
 
 // ---- Opening and closing
@@ -200,14 +215,21 @@ static void closed(bool entered)
 
 static void typed_changed(void)
 {
-    filter_again();
+    if (picker.kind->search) {
+        empty_list();
+        picker.kind->free();
+        is_finding = false;
+        is_new_pattern = prompt.line.len > 0;
+    } else {
+        filter_again();
+    }
     show_chosen();
 }
 
 static void open_window(void)
 {
     picker.is_open = true;
-    prompt_open("", 0, typed_changed, closed);
+    prompt_open("", SEARCH_REGISTER, typed_changed, closed);
 }
 
 static void say_if_failed(void)
@@ -231,7 +253,7 @@ static bool fill(void)
     empty_list();
     picker.heading = NULL;
     bool started = picker.kind->start();
-    is_finding = started && picker.kind->work;
+    is_finding = started && picker.kind->work && !picker.kind->search;
     say_if_failed();
     return started && !has_failed;
 }
@@ -259,13 +281,14 @@ void picker_open_last(void)
     }
     long chosen = picker.chosen;
     // What took long to find is still here. The others may have changed.
-    if (!picker.kind->work && !fill())
+    if (!picker.kind->is_kept && !fill())
         return;
     open_window();
     prompt_show_line(&typed);
-    if (!picker.kind->work)
+    if (!picker.kind->is_kept)
         filter_again();
     picker.chosen = chosen < picker.fitting ? chosen : 0;
+    chosen_before = chosen;
     show_chosen();
 }
 
@@ -296,6 +319,8 @@ static bool find_more(void)
         is_finding = false;
         say_if_failed();
     }
+    if (picker.fitting > chosen_before && picker.chosen == 0)
+        picker.chosen = chosen_before;
     show_chosen();
     // Drawing takes far longer than this. So it waits until there are more on
     // the page, or twice as many below it.
@@ -336,8 +361,27 @@ static void step(int by)
         picker.chosen = (picker.chosen + by + picker.fitting) % picker.fitting;
 }
 
+// The pattern becomes the newest of the search register. For Enter with none
+// typed, look for the last one. False when that is all.
+static bool take_pattern(void)
+{
+    bool is_typed = prompt.line.len > 0;
+    Buf pattern = {0};
+    if (prompt_take_entered(&pattern)) {
+        ed.search_register = SEARCH_REGISTER;
+        if (!is_typed)
+            prompt_show_line(&pattern);
+        if (!is_typed || is_new_pattern)
+            search();
+    }
+    buf_free(&pattern);
+    return is_typed;
+}
+
 static void use_chosen(PickedUse use, bool stays_open)
 {
+    if (picker.kind->search && !take_pattern())
+        return;
     // For Enter typed ahead: the list may only just have begun.
     while (!has_failed && (is_filtering() || (is_finding && picker.fitting == 0)) && !platform_escape_is_waiting())
         find_more();
@@ -363,6 +407,7 @@ static void use_chosen(PickedUse use, bool stays_open)
 
 void picker_key(int key)
 {
+    chosen_before = 0;
     switch (key) {
     case KEY_ESC:
     case CTRL('c'):
@@ -372,7 +417,7 @@ void picker_key(int key)
         use_chosen(OPEN_HERE, false);
         return;
     case ALT(KEY_ENTER):
-        use_chosen(OPEN_HERE, true);
+        use_chosen(OPEN_HERE, picker.kind->place != NULL);
         break;
     case CTRL('s'):
         use_chosen(OPEN_BELOW, false);

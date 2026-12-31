@@ -3,6 +3,7 @@
 #define COMMANDS_H
 
 #include "editor.h"
+#include "regex.h"
 #include "registers.h"
 
 extern const Keymap normal_keys;
@@ -108,6 +109,8 @@ void align_selections(void);
 void rotate_contents_forward(void);
 void rotate_contents_backward(void);
 void toggle_comments(void);
+void toggle_line_comments(void);
+void toggle_block_comments(void);
 void undo(void);
 void redo(void);
 void earlier(void);
@@ -128,6 +131,8 @@ void replay_macro(void);
 
 // ---- typed.c
 void type_command(void);
+// Run the one with this name, or have its words typed if it needs any.
+void run_or_type_command(const char *name);
 
 // ---- commands_files.c
 // Show this file, at the line and column in name:12:3 when it has them. False,
@@ -143,7 +148,13 @@ void pick_file_in(const char *folder);
 void explore_folder(void);
 void explore_folder_of_buffer(void);
 void pick_buffer(void);
+void pick_symbol(void);
+void pick_jump(void);
+void search_all_files(void);
 void free_pickers(void);
+
+// ---- commands_palette.c
+void pick_command(void);
 
 // ---- commands_search.c
 void search_forward(void);
@@ -156,6 +167,8 @@ void select_matches(void);
 void split_on_matches(void);
 void keep_matching_selections(void);
 void remove_matching_selections(void);
+// NULL when it is wrong, and `problem` says why. For the caller to free.
+Regex *pattern_as_typed(const char *pattern, long len, const char **problem);
 // Showing what a pattern finds while it is being typed.
 bool pattern_has_work(void);
 // True when the window may look different now.

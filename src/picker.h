@@ -22,6 +22,9 @@ typedef struct {
     // For a list that takes long: find a few more, and say false when there are
     // no more. NULL when `start` lists all.
     bool (*work)(void);
+    // For a list of what a pattern finds: begin to look for the one typed. False
+    // when it is wrong. NULL when typing picks from the list.
+    bool (*search)(const char *pattern);
     // Let go of the disk. The work may go on later.
     void (*pause)(void);
     void (*free)(void);
@@ -29,6 +32,7 @@ typedef struct {
     // What to show beside the list. NULL when nothing is.
     Place (*place)(const PickerItem *item);
     bool shows_ends; // when a name is too long, its end says most
+    bool is_kept;    // it may be opened again without listing all anew
 } PickerKind;
 
 typedef struct {
@@ -40,6 +44,7 @@ typedef struct {
     long fitting;           // how many of them fit what was typed
     long chosen;            // of those that fit
     int name_width;         // of the longest name
+    int more_width;         // and of the longest in the second column
 } Picker;
 
 extern Picker picker;

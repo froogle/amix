@@ -33,6 +33,11 @@ static bool has_capitals(const char *pattern, long len)
     return false;
 }
 
+Regex *pattern_as_typed(const char *pattern, long len, const char **problem)
+{
+    return regex_new(pattern, len, ed.settings.smart_case && !has_capitals(pattern, len), problem);
+}
+
 static void begin(SearchKind kind, bool extend, const Selection *from)
 {
     search_begin(&search, kind, extend, regex, current_text(), from);
@@ -44,7 +49,7 @@ static void begin(SearchKind kind, bool extend, const Selection *from)
 static bool start_searching(SearchKind kind, bool extend, const char *pattern, long len, const Selection *from, const char **problem)
 {
     stop_searching();
-    regex = regex_new(pattern, len, ed.settings.smart_case && !has_capitals(pattern, len), problem);
+    regex = pattern_as_typed(pattern, len, problem);
     if (!regex)
         return false;
     begin(kind, extend, from);

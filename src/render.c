@@ -632,8 +632,11 @@ static void draw_picker_rows(Grid *grid, int top, int right)
     int rows = picker_rows();
     int name_end = 3 + picker.name_width;
     long first = picker.chosen / rows * rows;
-    if (name_end > right)
-        name_end = right;
+    // The second column gets up to a third, however long the names are.
+    int for_more = picker.more_width < right / 3 ? picker.more_width : right / 3;
+    int widest = for_more > 0 ? right - for_more - 2 : right;
+    if (name_end > widest)
+        name_end = widest;
     for (long i = first; i < first + rows && i < picker.fitting; i++, top++) {
         PickerItem item = picker_item(i);
         Style style = plain();

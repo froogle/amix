@@ -278,6 +278,226 @@ static void buffers(void)
     stop();
 }
 
+// ---- What a pattern finds in all files
+
+// What a pattern finds with this text in a.txt.
+static void check_finds(const char *text, const char *pattern, const char *want, int line)
+{
+    start();
+    put_text("a.txt", text);
+    press("<space>/");
+    press(pattern);
+    rest();
+    check_same(listed(), want, __FILE__, line);
+    stop();
+}
+#define finds(text, pattern, want) check_finds((text), (pattern), (want), __LINE__)
+
+static void searching(void)
+{
+    finds("one\ntwo\no o\n", "o", "[a.txt:1]|a.txt:2|a.txt:3");
+    finds("", "x", "[sub/c.py:1]|sub/domain.c:1|sub/main.c:1|sub/deep/main.h:1");
+    finds("", "nosuch", "");
+    finds("ab", "ab", "[a.txt:1]"); // and not in `zero`, which is no text
+    finds("Ab\nab\n", "Ab", "[a.txt:1]");
+    finds("Ab\nab\n", "ab", "[a.txt:1]|a.txt:2");
+    // A match stays in its line, whatever the pattern takes.
+    finds("q\n\n\nq q\n", "q\\s+", "[a.txt:4]");
+    finds("q\n\nq", "^$", "[a.txt:2]");
+    finds("q\r\nend\r\n\r\nend", "end$", "[a.txt:2]|a.txt:4");
+    finds("q\r\nend\r\n\r\nend", "d\\s*$", "[a.txt:2]|a.txt:4");
+}
+
+static void searching_long_files(void)
+{
+    // Lines go on over the pieces that are read.
+    static char text[70000];
+    int len = 0;
+    for (int i = 1; i <= 3000; i++)
+        len += sprintf(text + len, i % 1000 == 0 || i == 1 ? "mark %d\n" : "line %d\n", i);
+    finds(text, "mark", "[a.txt:1]|a.txt:1000|a.txt:2000|a.txt:3000");
+    memset(text, 'a', 60000);
+    strcpy(text + 60000, "mark\nmark\n");
+    memcpy(text + 10, "mark", 4);
+    finds(text, "mark", "[a.txt:1]|a.txt:2");
+}
+
+static void searching_step_by_step(void)
+{
+    start();
+    // What is in a buffer counts, not what is on disk.
+    press(":o a.txt<ret>inew <esc><space>/new|four");
+    rest();
+    check_text(listed(), "[a.txt:1]|a.txt:3");
+    press("<esc>");
+    // A pattern that isn't right yet.
+    press("<space>/(x");
+    rest();
+    check(picker.fitting == 0 && ed.status_is_error);
+    press(")");
+    rest();
+    check_text(listed(), "[sub/c.py:1]|sub/domain.c:1|sub/main.c:1|sub/deep/main.h:1");
+    // Another one starts anew.
+    press("<backspace><backspace><backspace>int");
+    rest();
+    check_text(listed(), "[b.c:1]");
+    press("<backspace><backspace><backspace>");
+    rest();
+    check_text(listed(), "");
+    press("<esc>");
+    stop();
+    // Enter goes to the line, all of it. C-o goes back.
+    start();
+    press("<space>/three<ret>");
+    check_text(document_name(ed.view->doc), "a.txt");
+    check_text(marked_text(), "one two\n#[three\n|]#four\n");
+    press("ghn");
+    check_text(marked_text(), "one two\n#[three|]#\nfour\n");
+    // With nothing typed it looks for the last one.
+    press("gg<space>/<ret>");
+    rest();
+    check_text(listed(), "[a.txt:2]");
+    press("<ret>");
+    check_text(marked_text(), "one two\n#[three\n|]#four\n");
+    press("<C-o>");
+    check_text(marked_text(), "#[o|]#ne two\nthree\nfour\n");
+    press("<space>/int<C-v>");
+    check_text(document_name(ed.view->doc), "b.c");
+    check(ed.view->split->parent->side_by_side);
+    // They are found again from another folder.
+    press("<space>/four");
+    rest();
+    press("<esc>:cd sub<ret><space>'<ret>");
+    check_text(marked_text(), "one two\nthree\n#[four\n|]#");
+    stop();
+}
+
+static void pausing_a_search(void)
+{
+    // Closed at whatever moment, it lets go of the disk, and finds each once.
+    bool was_done = false;
+    for (int pieces = 0; !was_done && pieces < 200; pieces++) {
+        start();
+        press("<space>/x|o");
+        while (editor_wants_ticks())
+            editor_tick();
+        for (int i = 0; i < pieces && picker_has_work(); i++)
+            picker_work();
+        was_done = !picker_has_work();
+        press("<esc>");
+        check(platform_rename("sub/deep", "moved") && platform_rename("moved", "sub/deep"));
+        check(platform_rename("a.txt", "moved") && platform_rename("moved", "a.txt"));
+        press("<space>'");
+        rest();
+        check_text(listed(), "[a.txt:1]|a.txt:3|sub/c.py:1|sub/domain.c:1|sub/main.c:1|sub/deep/main.h:1");
+        stop();
+    }
+    check(was_done);
+}
+
+// ---- Symbols, jumps and commands
+
+static void check_symbols(const char *name, const char *text, const char *want, int line)
+{
+    start();
+    put_text(name, text);
+    press(":o ");
+    press(name);
+    press("<ret><space>s");
+    rest();
+    check_same(listed(), want, __FILE__, line);
+    stop();
+}
+#define symbols(name, text, want) check_symbols((name), (text), (want), __LINE__)
+
+static void picking_symbols(void)
+{
+    symbols("b.c", "int main(void)\n{\n}\n", "[int main(void)]");
+    symbols("b.c", "\nstruct a {\n    int b;\n};\n\nint c(int d,\n      int e)\n{\n    return 1;\n}\n", "[struct a]|int c(int d, int e)");
+    symbols("b.c", "typedef struct {\n    int b;\n} Name;\n", "[struct Name]");
+    symbols("b.c", "int x;\n", "");
+    symbols("sub/c.py", "class A:\n    def b(self):\n        def c():\n            pass\n\ndef d():\n    pass\n", "[class A:]|def b(self):|def c():|def d():");
+    start();
+    press("<space>s");
+    check(!picker.is_open && ed.status_is_error);
+    put_text("b.c", "int a(void)\n{\n}\n\nint b(void)\n{\n}\n");
+    press(":o b.c<ret><space>sint b<ret>");
+    check_text(marked_text(), "int a(void)\n{\n}\n\n#[|int b(void)]#\n{\n}\n");
+    press("<C-o>");
+    check_text(marked_text(), "#[i|]#nt a(void)\n{\n}\n\nint b(void)\n{\n}\n");
+    // They are listed anew, as the text may be another.
+    press("x3d<space>'<C-u>");
+    rest();
+    check_text(listed(), "[int b(void)]");
+    stop();
+}
+
+static void symbols_with_little_memory(void)
+{
+    // All are listed, or it says that they aren't.
+    for (long nth = 1; nth < 40; nth++) {
+        start();
+        put_text("b.c", "/*\n*/ int a(void)\n{\n}\n\nint b(void)\n{\n}\n");
+        press(":o b.c<ret>");
+        mem_fail_at = nth;
+        press("<space>s");
+        rest();
+        mem_fail_at = 0;
+        check((picker.is_open && picker.fitting == 2) || ed.status_is_error);
+        stop();
+    }
+}
+
+static void picking_jumps(void)
+{
+    start();
+    press("<space>j");
+    check_text(listed(), "");
+    press("<esc>:o a.txt<ret>w<C-s>j<C-s>:o b.c<ret><space>j");
+    check_text(listed(), "[a.txt:2 e]|a.txt:1 one ");
+    press("<down><ret>");
+    check_text(marked_text(), "#[one |]#two\nthree\nfour\n");
+    press("<C-o>");
+    check_text(document_name(ed.view->doc), "b.c");
+    stop();
+    // The one that is picked may be the oldest of a full list.
+    start();
+    press(":o a.txt<ret>");
+    for (int i = 0; i < 40; i++)
+        press(i % 2 ? "ggw<C-s>" : "ge<C-s>");
+    press(":o b.c<ret><space>j<end><ret>");
+    check_text(document_name(ed.view->doc), "a.txt");
+    stop();
+}
+
+static void picking_commands(void)
+{
+    start();
+    press(":o a.txt<ret><space>?");
+    check(picker.count > 200);
+    press("goto last line");
+    PickerItem item = picker_item(0);
+    check_text(item.name, "Goto last line");
+    check_text(item.more, "ge");
+    press("<ret>");
+    check_text(marked_text(), "one two\nthree\n#[f|]#our\n");
+    press("<space>?open file picker");
+    check_text(picker_item(0).more, "<space>f <space>F");
+    press("<ret>");
+    rest();
+    check(picker.is_open && picker.fitting == 7);
+    press("<esc><space>?insert at start of line<ret>x<esc>");
+    check_text(marked_text(), "one two\nthree\nx#[f|]#our\n");
+    // Those that are typed run, or wait for their words.
+    press("<space>?:new<ret>");
+    check_text(document_name(ed.view->doc), "[scratch]");
+    press("<space>?:goto<ret>");
+    check(prompt.is_open);
+    check_text(buf_string(&prompt.line), "goto ");
+    press("<esc>");
+    stop();
+}
+
 static Grid grid;
 
 static void draw(void)
@@ -420,7 +640,8 @@ static void many_files(void)
 
 static void little_memory(void)
 {
-    static const char *const keys[] = {"<space>f", "<space>fmain", "<space>e", "<space>esub<ret>", ":o a.txt<ret><space>b", "<space>fmain.h<ret>"};
+    static const char *const keys[] = {"<space>f", "<space>fmain", "<space>e", "<space>esub<ret>", ":o a.txt<ret><space>b", "<space>fmain.h<ret>",
+        "<space>/x|o", "<space>/x<ret>", ":o b.c<ret><space>s", ":o a.txt<ret><space>j<ret>", "<space>?"};
     for (unsigned i = 0; i < sizeof keys / sizeof *keys; i++)
         for (long nth = 1; nth < 60; nth++) {
             start();
@@ -444,6 +665,14 @@ void tests(void)
     round_in_circles();
     exploring();
     buffers();
+    searching();
+    searching_long_files();
+    searching_step_by_step();
+    pausing_a_search();
+    picking_symbols();
+    symbols_with_little_memory();
+    picking_jumps();
+    picking_commands();
     drawing();
     big_files();
     many_files();

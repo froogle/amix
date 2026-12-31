@@ -307,7 +307,7 @@ static void end_command(void)
     ed.chosen_register = 0;
 }
 
-static void run_command(void (*run)(void))
+void run_command(void (*run)(void))
 {
     Mode before = ed.mode;
     run();

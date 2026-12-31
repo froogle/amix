@@ -333,6 +333,52 @@ def picking_a_file(out):
     assert out.states[1] == out.states[2] and "closed" in out.states[0], out.states
 
 
+@case("""screen 800 400 3
+start SYS:amix SYS:a.c
+keys :cd SYS:<ret>
+keys <space>/^void document_comm.t|number_39[9]
+wait 400
+show
+picture search
+time 1 <esc>
+keys <space>/number_39[9]<ret>
+show
+keys :bc<ret>:o code.c<ret>
+time 1 <space>s
+wait 100
+show
+picture symbols
+time 1 <esc>
+time 1 <space>?
+show
+picture commands
+time 1 g
+keys <esc><space>/zzzz
+wait 40
+time 1 <esc>
+keys :q<ret>
+gone
+state
+start SYS:amix SYS:a.c
+keys :cd SYS:<ret><space>/number_3<ret><space>s<esc><space>?<esc>:q<ret>
+gone
+state
+start SYS:amix SYS:a.c
+keys :cd SYS:<ret><space>/number_3<ret><space>s<esc><space>?<esc>:q<ret>
+gone
+state""")
+def searching_and_listing(out):
+    slow = "a600" in out.machine
+    hits, picked, symbols, commands = out.screens
+    assert hits[3].startswith("|> code.c:") and hits[4].startswith("|  many.c:400 "), hits
+    assert "many.c" in picked[-2] and "number_399" in "".join(picked), picked
+    assert symbols[3].startswith("|> void edit_add(EditList *list") and "#include" in symbols[1], symbols
+    assert "Move left" in commands[3] and "h <left>" in commands[3], commands
+    assert out.times[3] <= (4500 if slow else 1500), out.times
+    # Nothing is kept once it is closed. The first run may take some for good.
+    assert out.states[1] == out.states[2], out.states
+
+
 # A disk that isn't there must not bring up a question, which would stop amix.
 @case("""start SYS:amix SYS:many.c
 keys :cd SYS:<ret>:o a.c:3:2<ret>

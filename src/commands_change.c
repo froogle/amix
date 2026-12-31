@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "buffers.h"
+#include "code_reader.h"
 #include "commands.h"
 #include "registers.h"
 
@@ -706,13 +707,149 @@ static void remove_comment(EditList *edits, long line)
     edit_add(edits, pos, text_at(current_text(), end) == ' ' ? end + 1 : end, "", 0);
 }
 
-void toggle_comments(void)
+void toggle_line_comments(void)
 {
     all_commented = true;
     comment_column = -1;
     each_line(look_for_comment, NULL);
     EditList edits = {0};
     each_line(all_commented ? remove_comment : add_comment, &edits);
+    apply_edits(&edits, NULL);
+    exit_select_mode();
+}
+
+// ---- Comments from /* to */
+
+static bool all_in_blocks, has_text;
+
+// What is in from..to without the blanks round it. Empty when that is all.
+static Span without_blanks(long from, long to)
+{
+    const Text *t = current_text();
+    to = trim_end(t, from, to);
+    while (from < to && (is_blank_char(text_at(t, from)) || text_at(t, from) == '\r' || text_at(t, from) == '\n'))
+        from++;
+    return (Span){from, to};
+}
+
+static void look_for_block(EditList *edits, long from, long to)
+{
+    (void)edits;
+    Span solid = without_blanks(from, to);
+    if (solid.from == solid.to)
+        return;
+    has_text = true;
+    bool has_room = solid.to - solid.from >= 4;
+    all_in_blocks = all_in_blocks && has_room && starts_with_comment(solid.from, "/*") && starts_with_comment(solid.to - 2, "*/");
+}
+
+// With a blank beside each mark, if there is one.
+static void remove_block(EditList *edits, long from, long to)
+{
+    Span solid = without_blanks(from, to);
+    if (solid.from == solid.to)
+        return;
+    long start = solid.from + 2, end = solid.to - 2;
+    if (start < end && text_at(current_text(), start) == ' ')
+        start++;
+    if (start < end && text_at(current_text(), end - 1) == ' ')
+        end--;
+    edit_add(edits, solid.from, start, "", 0);
+    edit_add(edits, end, solid.to, "", 0);
+}
+
+static void look_for_block_in_line(EditList *edits, long line)
+{
+    look_for_block(edits, text_line_start(current_text(), line), text_line_end(current_text(), line));
+}
+
+static void remove_block_in_line(EditList *edits, long line)
+{
+    remove_block(edits, text_line_start(current_text(), line), text_line_end(current_text(), line));
+}
+
+static void each_range(void (*visit)(EditList *edits, long from, long to), EditList *edits)
+{
+    const Selection *s = ranges_now();
+    for (long i = 0; i < s->count; i++)
+        visit(edits, range_from(s->ranges[i]), range_to(s->ranges[i]));
+}
+
+static bool lines_are_blocks(void)
+{
+    all_in_blocks = true;
+    has_text = false;
+    each_line(look_for_block_in_line, NULL);
+    return all_in_blocks && has_text;
+}
+
+static bool ranges_are_blocks(void)
+{
+    all_in_blocks = true;
+    has_text = false;
+    each_range(look_for_block, NULL);
+    return all_in_blocks && has_text;
+}
+
+static bool is_block(long from, long to)
+{
+    all_in_blocks = true;
+    look_for_block(NULL, from, to);
+    return all_in_blocks;
+}
+
+// Those that are in one already stay, as do blanks.
+static void add_blocks(void)
+{
+    const Selection *s = ranges_now();
+    EditList edits = {0};
+    Selection after = {0};
+    long moved = 0;
+    for (long i = 0; i < s->count; i++) {
+        long from = range_from(s->ranges[i]), to = range_to(s->ranges[i]);
+        Span solid = without_blanks(from, to);
+        if (is_block(from, to)) {
+            selection_add(&after, range_make(from + moved, to + moved));
+            continue;
+        }
+        edit_add(&edits, solid.from, solid.from, "/* ", 3);
+        edit_add(&edits, solid.to, solid.to, " */", 3);
+        selection_add(&after, range_make(solid.from + moved, solid.to + moved + 6));
+        moved += 6;
+    }
+    after.primary = s->primary;
+    apply_edits(&edits, &after);
+}
+
+void toggle_block_comments(void)
+{
+    if (ed.view->doc->language->has_no_blocks) {
+        toggle_line_comments();
+        return;
+    }
+    if (ranges_are_blocks()) {
+        EditList edits = {0};
+        each_range(remove_block, &edits);
+        apply_edits(&edits, NULL);
+    } else {
+        add_blocks();
+    }
+    exit_select_mode();
+}
+
+// Takes away the kind of comment that is there, or else makes those of a line.
+void toggle_comments(void)
+{
+    EditList edits = {0};
+    bool has_blocks = !ed.view->doc->language->has_no_blocks;
+    if (has_blocks && lines_are_blocks()) {
+        each_line(remove_block_in_line, &edits);
+    } else if (has_blocks && ranges_are_blocks()) {
+        each_range(remove_block, &edits);
+    } else {
+        toggle_line_comments();
+        return;
+    }
     apply_edits(&edits, NULL);
     exit_select_mode();
 }
