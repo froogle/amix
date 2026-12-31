@@ -121,42 +121,19 @@ long text_line_of(const Text *t, long pos)
     return low;
 }
 
-// Is every character from..to one column wide, on one line?
-static bool is_plain(const Text *t, long from, long to)
+bool text_line_is_long(const Text *t, long line)
 {
-    for (; from < to; from++) {
-        int c = text_at(t, from);
-        if (c == '\t' || c == '\n')
-            return false;
-    }
-    return true;
+    return text_line_end(t, line) - text_line_start(t, line) > LONG_LINE;
 }
 
-long text_column(Text *t, long pos, int tab_width)
+long text_column(const Text *t, long pos, int tab_width)
 {
-    if (t->column_tab == tab_width && pos < t->column_pos && is_plain(t, pos, t->column_pos)) {
-        t->column -= t->column_pos - pos;
-        t->column_pos = pos;
-        return t->column;
-    }
-    long from = text_line_start(t, text_line_of(t, pos));
+    long line = text_line_of(t, pos), start = text_line_start(t, line);
+    if (text_line_is_long(t, line))
+        return pos - start;
     long column = 0;
-    if (t->column_tab == tab_width && t->column_pos > from && t->column_pos <= pos) {
-        from = t->column_pos;
-        column = t->column;
-    }
-    while (from < pos) {
-        long len;
-        const char *run = text_run(t, from, &len);
-        if (len > pos - from)
-            len = pos - from;
-        for (long i = 0; i < len; i++)
-            column += run[i] == '\t' ? tab_width - column % tab_width : 1;
-        from += len;
-    }
-    t->column_pos = pos;
-    t->column = column;
-    t->column_tab = tab_width;
+    for (long i = start; i < pos; i++)
+        column += text_at(t, i) == '\t' ? tab_width - column % tab_width : 1;
     return column;
 }
 
@@ -262,6 +239,4 @@ void text_replace(Text *t, long pos, long old_len, const char *new_text, long ne
         t->lines[t->line_gap++] = (Line){pos + i + 1, STATE_UNKNOWN};
         t->line_gap_len--;
     }
-    if (t->column_pos > pos)
-        t->column_pos = 0;
 }

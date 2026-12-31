@@ -120,7 +120,7 @@ static int rows_between(const Text *t, Layout layout, Row top, const Row *row, i
 
 static void scroll_across(View *view, const Row *row, long cursor)
 {
-    if (ed.settings.soft_wrap) {
+    if (ed.settings.soft_wrap && !text_line_is_long(&view->doc->text, row->line)) {
         view->left = 0;
         return;
     }

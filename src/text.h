@@ -23,9 +23,6 @@ typedef struct {
     long cap, gap, gap_len;
     Line *lines;
     long line_cap, line_gap, line_gap_len;
-    // The last column worked out, so that very long lines aren't counted again.
-    long column_pos, column;
-    int column_tab;
 } Text;
 
 bool text_init(Text *t, const char *data, long len);
@@ -47,8 +44,12 @@ long text_line_of(const Text *t, long pos);
 long text_line_start(const Text *t, long line);
 // Where the line's ending begins: the CR or LF, or the end of the text.
 long text_line_end(const Text *t, long line);
+// A line of more than LONG_LINE bytes is never wrapped, and its tabs are one
+// column wide, so nothing has to walk along it.
+#define LONG_LINE 10000
+bool text_line_is_long(const Text *t, long line);
 // Screen column of pos, counting tabs.
-long text_column(Text *t, long pos, int tab_width);
+long text_column(const Text *t, long pos, int tab_width);
 
 int text_state(const Text *t, long line);
 void text_set_state(Text *t, long line, int state);

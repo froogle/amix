@@ -1,4 +1,6 @@
 // Moving and selecting.
+#include <string.h>
+
 #include "typing.h"
 
 static void characters_and_lines(void)
@@ -124,6 +126,25 @@ static void wrapped_lines(void)
     close_editor();
 }
 
+// A long line isn't wrapped, and its tabs are one column wide.
+static void very_long_lines(void)
+{
+    static char line[LONG_LINE + 3];
+    memset(line, '\t', LONG_LINE + 1);
+    strcpy(line + LONG_LINE + 1, "\n");
+    open_marked(line);
+    ed.settings.soft_wrap = true;
+    press("600lj");
+    check(text_line_of(current_text(), selection_primary(&ed.view->selection).anchor) == 1);
+    press("k");
+    check(selection_primary(&ed.view->selection).anchor == 600);
+    press("gl");
+    check(ed.view->left == LONG_LINE - 40 + 5 + 1);
+    press("j");
+    check(ed.view->left == 0);
+    close_editor();
+}
+
 static void odd_wrapping(void)
 {
     // A word too long to move whole is cut, and rows keep the line's indent.
@@ -196,6 +217,7 @@ void tests(void)
     many_ranges();
     wrapped_lines();
     odd_wrapping();
+    very_long_lines();
     paging_at_the_top();
     scrolling();
     scrolling_sideways();

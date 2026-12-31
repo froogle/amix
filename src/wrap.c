@@ -1,7 +1,5 @@
 #include "wrap.h"
 
-// Wrapping walks the line from its start, so very long lines stay on one row.
-#define MAX_WRAPPED_LINE 10000
 // A word up to this long moves to the next row whole.
 #define MAX_WORD 20
 // Wrapped rows keep the line's indent, unless it is deeper than this.
@@ -33,7 +31,7 @@ static void measure(const Text *t, Layout layout, Row *row)
     long line_end = text_line_end(t, row->line);
     row->end = line_end;
     row->last = true;
-    bool wraps = layout.width > 0 && line_end - text_line_start(t, row->line) <= MAX_WRAPPED_LINE;
+    bool wraps = layout.width > 0 && !text_line_is_long(t, row->line);
     if (!wraps)
         return;
 
@@ -98,7 +96,7 @@ bool row_up(const Text *t, Layout layout, Row *row)
     return true;
 }
 
-long row_column(Text *t, Layout layout, const Row *row, long pos)
+long row_column(const Text *t, Layout layout, const Row *row, long pos)
 {
     if (row->start == text_line_start(t, row->line))
         return text_column(t, pos, layout.tab_width);
@@ -113,6 +111,8 @@ long row_pos(const Text *t, Layout layout, const Row *row, long column)
     long at = row->indent;
     long pos = row->start;
     long last = row->last ? row->end : text_prev(t, row->end);
+    if (text_line_is_long(t, row->line))
+        return row->start + column < last ? row->start + column : last;
     while (pos < last) {
         at += char_width(text_at(t, pos), at, layout.tab_width);
         if (at > column)

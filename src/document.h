@@ -62,7 +62,7 @@ typedef struct View {
     struct View *next_on_doc;
     Selection selection;
     long top;      // text position of the first row on screen
-    long left;     // first column on screen, when lines don't wrap
+    long left;     // first column on screen, for lines that don't wrap
     int x, y, width, height;
     Range jumps[MAX_JUMPS];
     int jump_count, jump_at;

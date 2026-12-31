@@ -25,7 +25,7 @@ Row row_at(const Text *t, Layout layout, long pos);
 bool row_down(const Text *t, Layout layout, Row *row);
 bool row_up(const Text *t, Layout layout, Row *row);
 
-long row_column(Text *t, Layout layout, const Row *row, long pos);
+long row_column(const Text *t, Layout layout, const Row *row, long pos);
 // The character at a column, or the row's last one if it is shorter.
 long row_pos(const Text *t, Layout layout, const Row *row, long column);
 
