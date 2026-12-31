@@ -215,15 +215,29 @@ static void previous_buffer(const CommandLine *line)
     goto_previous_buffer();
 }
 
-static void new_buffer(const CommandLine *line)
+static void show_new_buffer(const char *text, long len)
 {
-    (void)line;
-    Document *doc = add_document("", 0);
+    Document *doc = add_document(text, len);
     if (!doc || !show_document(doc)) {
         if (doc)
             remove_document(doc);
         show_error("Out of memory");
     }
+}
+
+static void new_buffer(const CommandLine *line)
+{
+    (void)line;
+    show_new_buffer("", 0);
+}
+
+static void open_tutor(const CommandLine *line)
+{
+    static const char tutor[] =
+#include "../build/tutor.h"
+        ;
+    (void)line;
+    show_new_buffer(tutor, sizeof tutor - 1);
 }
 
 // ---- Opening
@@ -426,6 +440,7 @@ const TypedCommand file_commands[] = {
     {"hsplit", "hs sp", split_under, 0, -1, "Open the file in a horizontal split.", 0, false, WORDS_FILES},
     {"hsplit-new", "hnew", new_split_under, 0, 0, "Open a scratch buffer in a horizontal split.", 0, false, WORDS_NONE},
     {"config-reload", 0, reload_settings, 0, 0, "Refresh user config.", 0, false, WORDS_NONE},
+    {"tutor", 0, open_tutor, 0, 0, "Open the tutorial.", 0, false, WORDS_NONE},
     {"config-open", 0, open_settings, 0, 0, "Open the user config.toml file.", 0, false, WORDS_NONE},
     {"move", "mv", move_file, 1, 1, "Move the current buffer and its corresponding file to a different path", 0, false, WORDS_FILES},
     {"read", "r", read_file, 1, 1, "Load a file into buffer", 0, false, WORDS_FILES},

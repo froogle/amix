@@ -483,6 +483,17 @@ static void theme_and_config(void)
 }
 
 // With the Nth request for memory failing, nothing is lost and nothing leaks.
+static void the_tutor(void)
+{
+    start();
+    press(":tutor<ret>");
+    check(strstr(marked_text(), "The amix tutor") != NULL);
+    // It has no name, so it can't be saved over anything.
+    press("x:w<ret>");
+    check(ed.status_is_error);
+    stop();
+}
+
 static void little_memory(void)
 {
     static const char *const lines[] = {":w c.txt<ret>", ":o b.c<ret>", ":vs b.c<ret>", ":bc!<ret>", ":reload<ret>", ":sort<ret>", ":reflow 5<ret>",
@@ -521,5 +532,6 @@ void tests(void)
     places_and_characters();
     options();
     theme_and_config();
+    the_tutor();
     little_memory();
 }

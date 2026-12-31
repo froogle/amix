@@ -43,6 +43,12 @@ build/themes.h: $(wildcard themes/*.toml)
 
 build/host/theme_files.o build/amiga/theme_files.o: build/themes.h
 
+build/tutor.h: src/tutor.txt
+	@mkdir -p $(@D)
+	sed 's/\\/\\\\/g; s/"/\\"/g; s/^/"/; s/$$/\\n"/' $< > $@
+
+build/host/typed_files.o build/amiga/typed_files.o: build/tutor.h
+
 build/host/%.o: src/%.c $(HEADERS)
 	@mkdir -p $(@D)
 	$(CC_HOST) $(HOST_FLAGS) -c -o $@ $<

@@ -1,0 +1,142 @@
+     ===  The amix tutor  ===
+
+amix works like the Helix editor. This text is yours to change: it is a
+buffer without a name, so nothing you do here can spoil a file. Read it from
+the top, and try each key where it says so.
+
+If you get lost, press Esc. If a change goes wrong, press u.
+To leave amix, type :q! and press Return.
+
+
+=== 1. Moving ===
+
+  h left    j down    k up    l right     (the arrow keys work too)
+
+There are three modes. You start in normal mode, where keys are commands.
+Hold j to go on to the next part.
+
+
+=== 2. Typing and deleting ===
+
+  i   type before the cursor         a   type after it
+  Esc go back to normal mode         d   delete what is selected
+
+ 1. Go to the line below that starts with -->
+ 2. Go to each letter that is there twice, and press d.
+
+ --> Thhis linne haas too many leetters.
+     This line has too many letters.
+
+ 3. Go to the next one. Put in what is missing with i, and end with Esc.
+
+ --> Th line lcks some.
+     This line lacks some.
+
+  I   type at the start of the line   A   type at the end of it
+  o   a new line below, to type in    O   the same above
+
+
+=== 3. Saving and leaving ===
+
+  :w name   save as this file         :w    save again
+  :q        leave                     :q!   leave, and lose the changes
+  :o name   open a file               :wq   save and leave
+
+Tab completes names after a colon. A list shows what there is.
+
+
+=== 4. Select first, then act ===
+
+Every move selects what it goes over. The command comes after that, and you
+see what it will work on.
+
+  w   to the start of the next word   b   back to the start of one
+  e   to the end of the word          W B E   the same, only blanks count
+
+ 1. Go to the start of "really" below.
+ 2. Press w. The word is selected. Press d.
+
+ --> This is really really too much.
+     This is really too much.
+
+  c   delete what is selected, and type in its place
+  x   select the whole line, and with each x one more
+  %   select everything               ;   back to just the cursor
+
+ 3. Select the wrong word with w or e, press c, type the right one, then Esc.
+
+ --> A cat has five legs.
+     A cat has four legs.
+
+  v   select mode: moves make the selection longer. v or Esc ends it.
+  2w  a number does a move that many times
+
+
+=== 5. Undo ===
+
+  u   take back the last change       U   do it again
+
+Try it on the lines above.
+
+
+=== 6. Copying ===
+
+  y   copy what is selected           p   put it after     P   put it before
+  R   put it in place of what is selected
+
+  Space y   copy for other programs   Space p   put in what they copied
+
+What d deletes can be put back with p as well.
+
+
+=== 7. Finding ===
+
+  /   type what you look for, and Return
+  n   the next one                    N   the one before
+  *   look for what is selected
+  f and a letter   go to that letter  t   go just before it
+
+  Space /   look in all files of this folder
+
+
+=== 8. More than one cursor ===
+
+  C   one more cursor on the next line
+  s   select all that match a pattern, inside the selection
+  ,   back to one cursor
+
+ 1. Go to the first line below. Press x twice, so that both are selected.
+ 2. Type s, then: red, then Return. Every "red" is selected.
+ 3. Press c, type: blue, then Esc. Then press , for one cursor.
+
+ --> The red house has a red door,
+ --> red windows and a red roof.
+
+
+=== 9. In a program ===
+
+  mm    to the matching bracket       mi(   select inside ( )
+  ma"   select with the quotes        ms(   put ( ) round the selection
+  mif   inside the function           maf   all of it
+  ]f    the next function             [f    the one before
+  C-c   make it a comment, or not     > <   more or less indent
+
+C-c means: hold Ctrl and press c.
+
+
+=== 10. Going places ===
+
+  gg   the start of the file          ge   its last line
+  gh   the start of the line          gl   its end
+  gw   two letters on every word: type them to go there
+  C-o  back to where you were         C-i  forward again
+
+  Space f   pick a file               Space b   pick an open buffer
+  Space s   functions and classes     Space ?   every command, with its keys
+
+  C-w v   split the window            C-w w   go to the other part
+  C-w q   close it
+
+
+After g, m, z, Space and C-w, wait for a moment: a box shows what can follow.
+The guide has the rest. In the Shell:  multiview HELP:amix.guide
