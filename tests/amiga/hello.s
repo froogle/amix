@@ -4,11 +4,11 @@
 
         include exec/types.i
 
-_LVOOpenLibrary  equ  -552              ; places in the libraries
-_LVOCloseLibrary equ  -414
-_LVOPutStr       equ  -948
-MAX_NAME        equ     40
-RETURN_FAIL     =       20
+_LVOOpenLibrary  equ    -552    ; places in the libraries
+_LVOCloseLibrary equ    -414
+_LVOPutStr       equ    -948
+MAX_NAME         equ    40
+RETURN_FAIL      =      20
 
 ; call <function>, with the library in a6
 call    macro
@@ -18,10 +18,10 @@ call    macro
         section code,code
 
 start:  movem.l d2/a2/a6,-(sp)
-        clr.b   -1(a0,d0.l)             ; the line break at the end
+        clr.b   -1(a0,d0.l)     ; without its line break
         move.l  a0,a2
         moveq   #RETURN_FAIL,d2
-        move.l  4.w,a6                  ; exec is always here
+        move.l  4.w,a6          ; exec is always here
         lea     dosname(pc),a1
         moveq   #37,d0
         call    OpenLibrary
@@ -48,7 +48,7 @@ start:  movem.l d2/a2/a6,-(sp)
         moveq   #0,d2
 .done:  move.l  d2,d0
         movem.l (sp)+,d2/a2/a6
-        rts                             ; with d0 as the return code
+        rts                     ; with d0 as the return code
 
 dosname:
         dc.b    'dos.library',0
