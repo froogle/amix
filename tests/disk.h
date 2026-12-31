@@ -15,7 +15,8 @@ extern const char disk_up[];
 typedef enum { CAN_WRITE, CANNOT_WRITE, CANNOT_READ, UNUSUAL } Protection;
 
 // UNUSUAL lets amix write, but has other bits set that saving must keep.
-void disk_protect(const char *path, Protection protection);
+// False when this disk takes no notice.
+bool disk_protect(const char *path, Protection protection);
 bool disk_is_unusual(const char *path);
 
 #endif

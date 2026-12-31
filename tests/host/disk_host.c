@@ -39,9 +39,9 @@ bool disk_link(const char *path, const char *link)
 
 static const mode_t modes[] = {0644, 0555, 0, 0751};
 
-void disk_protect(const char *path, Protection protection)
+bool disk_protect(const char *path, Protection protection)
 {
-    chmod(path, modes[protection]);
+    return chmod(path, modes[protection]) == 0;
 }
 
 bool disk_is_unusual(const char *path)

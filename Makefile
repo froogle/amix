@@ -2,8 +2,12 @@
 # make check      everything there is so far: the host tests
 
 CC_HOST  = gcc
+CC_AMIGA = m68k-amigaos-gcc
 WARN     = -std=gnu11 -Wall -Wextra -Wno-pointer-sign
 HOST_FLAGS = $(WARN) -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=all -Isrc -Itests
+
+# One build for every machine, from a plain 68000 up.
+AMIGA_FLAGS = $(WARN) -O2 -m68000 -mcrt=nix20 -Isrc -Itests
 
 CORE    = $(wildcard src/*.c)
 HEADERS = $(wildcard src/*.h tests/*.h tests/host/*.h)
@@ -14,7 +18,7 @@ test_binaries = $(patsubst tests/%.c,build/host/%,$(1))
 
 # make compare    play random keys in amix and in the real Helix, and compare
 
-.PHONY: test check host-tests compare clean
+.PHONY: test check host-tests amiga-tests compare clean
 .SECONDARY:
 
 test: $(call test_binaries,$(T))
@@ -41,6 +45,34 @@ build/host/harness.o build/host/typing.o build/host/failing.o: build/host/%.o: t
 
 build/host/test_%: tests/test_%.c $(HOST_OBJ)
 	$(CC_HOST) $(HOST_FLAGS) -o $@ $^
+
+# ---- The Amiga
+
+AMIGA_CORE = $(CORE:src/%.c=build/amiga/%.o)
+AMIGA_TEST_OBJ = $(AMIGA_CORE) $(addprefix build/amiga/tests/,harness.o typing.o failing.o amiga/disk_amiga.o platform_amiga.o)
+AMIGA_TESTS = $(TESTS:tests/%.c=build/amiga/tests/%)
+
+build/amiga/%.o: src/%.c $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC_AMIGA) $(AMIGA_FLAGS) -c -o $@ $<
+
+build/amiga/tests/platform_amiga.o: src/amiga/platform_amiga.c $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC_AMIGA) $(AMIGA_FLAGS) -include tests/failing_names.h -c -o $@ $<
+
+build/amiga/tests/%.o: tests/%.c $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC_AMIGA) $(AMIGA_FLAGS) -c -o $@ $<
+
+build/amiga/tests/test_%: build/amiga/tests/test_%.o $(AMIGA_TEST_OBJ)
+	$(CC_AMIGA) $(AMIGA_FLAGS) -o $@ $^
+
+build/amiga/tests/prepare: tests/amiga/prepare.c
+	$(CC_AMIGA) $(AMIGA_FLAGS) -o $@ $^
+
+# The same tests again, on emulated Amigas.
+amiga-tests: $(AMIGA_TESTS) build/amiga/tests/prepare
+	python3 tests/amiga/run_tests.py $(AMIGA_TESTS)
 
 # Not part of check: needs Helix itself on this machine.
 compare: build/host/play

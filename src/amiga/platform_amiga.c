@@ -1,0 +1,217 @@
+// Files on AmigaOS, through dos.library.
+#include "../platform.h"
+
+#include <proto/dos.h>
+#include <proto/exec.h>
+#include <proto/utility.h>
+#include <string.h>
+
+#define MAX_NAME 512
+
+static char problem[100];
+
+const char *platform_problem(void)
+{
+    return problem;
+}
+
+static bool failed_with(LONG error)
+{
+    if (error == ERROR_BUFFER_OVERFLOW || error == ERROR_LINE_TOO_LONG)
+        strcpy(problem, "the name is too long");
+    else if (!Fault(error, NULL, problem, sizeof problem) || !problem[0])
+        strcpy(problem, "unknown disk error");
+    return false;
+}
+
+static bool worked(bool ok)
+{
+    return ok || failed_with(IoErr());
+}
+
+static bool examine(BPTR lock, struct FileInfoBlock **info)
+{
+    *info = AllocDosObject(DOS_FIB, NULL);
+    if (!*info)
+        return failed_with(ERROR_NO_FREE_STORE);
+    if (Examine(lock, *info))
+        return true;
+    failed_with(IoErr());
+    FreeDosObject(DOS_FIB, *info);
+    return false;
+}
+
+static bool examine_name(const char *path, struct FileInfoBlock **info)
+{
+    BPTR lock = Lock(path, SHARED_LOCK);
+    if (!lock)
+        return worked(false);
+    bool ok = examine(lock, info);
+    UnLock(lock);
+    return ok;
+}
+
+bool platform_file_info(const char *path, FileInfo *info)
+{
+    memset(info, 0, sizeof *info);
+    struct FileInfoBlock *found;
+    BPTR lock = Lock(path, SHARED_LOCK);
+    if (!lock)
+        return IoErr() == ERROR_OBJECT_NOT_FOUND || worked(false);
+    bool ok = examine(lock, &found);
+    UnLock(lock);
+    if (!ok)
+        return false;
+    info->exists = true;
+    info->is_folder = found->fib_DirEntryType > 0;
+    // The old file is deleted once the new one is whole, so that must be allowed too.
+    info->read_only = found->fib_Protection & (FIBF_WRITE | FIBF_DELETE);
+    info->size = found->fib_Size;
+    info->changed[0] = found->fib_Date.ds_Days;
+    info->changed[1] = found->fib_Date.ds_Minute;
+    info->changed[2] = found->fib_Date.ds_Tick;
+    FreeDosObject(DOS_FIB, found);
+    return true;
+}
+
+static bool name_of_lock(BPTR lock, char *name)
+{
+    return worked(NameFromLock(lock, name, MAX_NAME));
+}
+
+static bool finish_name(Buf *name)
+{
+    buf_string(name); // puts the zero after it
+    return !name->failed || failed_with(ERROR_NO_FREE_STORE);
+}
+
+// The folder part of path, as "" when it is the current one.
+static bool folder_of(const char *path, char *folder)
+{
+    long len = PathPart(path) - (STRPTR)path;
+    if (len >= MAX_NAME)
+        return failed_with(ERROR_LINE_TOO_LONG);
+    memcpy(folder, path, len);
+    folder[len] = '\0';
+    return true;
+}
+
+bool platform_full_name(const char *path, Buf *name)
+{
+    char full[MAX_NAME], folder[MAX_NAME];
+    BPTR lock = Lock(path, SHARED_LOCK);
+    bool exists = lock;
+    if (!exists && IoErr() != ERROR_OBJECT_NOT_FOUND)
+        return worked(false);
+    if (!exists) {
+        if (!folder_of(path, folder))
+            return false;
+        lock = Lock(folder, SHARED_LOCK);
+        if (!lock)
+            return worked(false);
+    }
+    bool ok = name_of_lock(lock, full);
+    UnLock(lock);
+    if (!ok || (!exists && !worked(AddPart(full, FilePart(path), MAX_NAME))))
+        return false;
+    buf_add_string(name, full);
+    return finish_name(name);
+}
+
+bool platform_same_file(const char *a, const char *b)
+{
+    if (Stricmp(a, b) == 0)
+        return true;
+    BPTR lock_a = Lock(a, SHARED_LOCK);
+    BPTR lock_b = Lock(b, SHARED_LOCK);
+    bool same = lock_a && lock_b && SameLock(lock_a, lock_b) == LOCK_SAME;
+    UnLock(lock_a);
+    UnLock(lock_b);
+    return same;
+}
+
+bool platform_current_folder(Buf *name)
+{
+    char full[MAX_NAME];
+    BPTR lock = Lock("", SHARED_LOCK);
+    if (!lock)
+        return worked(false);
+    bool ok = name_of_lock(lock, full);
+    UnLock(lock);
+    if (!ok)
+        return false;
+    buf_add_string(name, full);
+    return finish_name(name);
+}
+
+bool platform_name_beside(const char *path, const char *name, Buf *result)
+{
+    char full[MAX_NAME];
+    if (!folder_of(path, full) || !worked(AddPart(full, name, MAX_NAME)))
+        return false;
+    buf_add_string(result, full);
+    return finish_name(result);
+}
+
+static PlatformFile *opened(BPTR file)
+{
+    worked(file);
+    return (PlatformFile *)file;
+}
+
+PlatformFile *platform_open(const char *path)
+{
+    return opened(Open(path, MODE_OLDFILE));
+}
+
+PlatformFile *platform_create(const char *path)
+{
+    return opened(Open(path, MODE_NEWFILE));
+}
+
+long platform_read(PlatformFile *file, void *to, long len)
+{
+    long got = Read((BPTR)file, to, len);
+    worked(got >= 0);
+    return got;
+}
+
+bool platform_write(PlatformFile *file, const void *from, long len)
+{
+    return worked(Write((BPTR)file, (APTR)from, len) == len);
+}
+
+bool platform_close(PlatformFile *file)
+{
+    return worked(Close((BPTR)file));
+}
+
+bool platform_rename(const char *from, const char *to)
+{
+    return worked(Rename(from, to));
+}
+
+bool platform_delete(const char *path)
+{
+    return worked(DeleteFile(path));
+}
+
+// Disks from other systems may not keep comments or all of the bits.
+static bool worked_if_known(bool ok)
+{
+    return ok || IoErr() == ERROR_ACTION_NOT_KNOWN || worked(false);
+}
+
+bool platform_copy_details(const char *from, const char *to)
+{
+    struct FileInfoBlock *info;
+    if (!examine_name(from, &info))
+        return false;
+    // Without the archive bit, a backup program knows that the file changed.
+    LONG bits = info->fib_Protection & ~FIBF_ARCHIVE;
+    bool ok = worked_if_known(SetProtection(to, bits));
+    if (ok && info->fib_Comment[0])
+        ok = worked_if_known(SetComment(to, info->fib_Comment));
+    FreeDosObject(DOS_FIB, info);
+    return ok;
+}

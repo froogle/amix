@@ -84,8 +84,9 @@ static void a_big_file(void)
     // Too big for memory: a message, and nothing left behind.
     remove_document(open_document(FOLDER "/none"));
     show_document(add_document("", 0));
+    remove(FOLDER "/big"); // a floppy has no room for both
+    put_file(FOLDER "/other", big, sizeof big);
     for (long nth = 1; nth < 8; nth++) {
-        put_file(FOLDER "/other", big, sizeof big);
         mem_fail_at = nth;
         Document *doc = open_document(FOLDER "/other");
         bool failed = mem_fail_at == 0;
@@ -125,9 +126,10 @@ static void what_cannot_be_opened(void)
     check(!open_document(FOLDER "/no/such/folder"));
     check(ed.status_is_error);
     put_file(FOLDER "/secret", "x", 1);
-    disk_protect(FOLDER "/secret", CANNOT_READ);
-    check(!open_document(FOLDER "/secret"));
-    check(ed.status_is_error);
+    if (disk_protect(FOLDER "/secret", CANNOT_READ)) {
+        check(!open_document(FOLDER "/secret"));
+        check(ed.status_is_error);
+    }
     check(ed.documents && !ed.documents->next);
     editor_free();
 }
