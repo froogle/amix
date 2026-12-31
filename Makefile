@@ -49,12 +49,19 @@ build/host/test_%: tests/test_%.c $(HOST_OBJ)
 # ---- The Amiga
 
 AMIGA_CORE = $(CORE:src/%.c=build/amiga/%.o)
-AMIGA_TEST_OBJ = $(AMIGA_CORE) $(addprefix build/amiga/tests/,harness.o typing.o failing.o amiga/disk_amiga.o platform_amiga.o)
+AMIGA_TEST_OBJ = $(AMIGA_CORE) $(addprefix build/amiga/tests/,harness.o typing.o failing.o amiga/disk_amiga.o platform_amiga.o) build/amiga/amiga/clipboard_amiga.o
 AMIGA_TESTS = $(TESTS:tests/%.c=build/amiga/tests/%)
 
 build/amiga/%.o: src/%.c $(HEADERS)
 	@mkdir -p $(@D)
 	$(CC_AMIGA) $(AMIGA_FLAGS) -c -o $@ $<
+
+build/amiga/amiga/%.o: src/amiga/%.c $(HEADERS) $(wildcard src/amiga/*.h)
+	@mkdir -p $(@D)
+	$(CC_AMIGA) $(AMIGA_FLAGS) -c -o $@ $<
+
+build/amiga/amix: $(AMIGA_CORE) $(patsubst src/amiga/%.c,build/amiga/amiga/%.o,$(wildcard src/amiga/*.c))
+	$(CC_AMIGA) $(AMIGA_FLAGS) -s -o $@ $^
 
 build/amiga/tests/platform_amiga.o: src/amiga/platform_amiga.c $(HEADERS)
 	@mkdir -p $(@D)
@@ -68,6 +75,9 @@ build/amiga/tests/test_%: build/amiga/tests/test_%.o $(AMIGA_TEST_OBJ)
 	$(CC_AMIGA) $(AMIGA_FLAGS) -o $@ $^
 
 build/amiga/tests/prepare: tests/amiga/prepare.c
+	$(CC_AMIGA) $(AMIGA_FLAGS) -o $@ $^
+
+build/amiga/tests/drive: build/amiga/tests/amiga/drive.o build/amiga/key.o build/amiga/memory.o build/amiga/amiga/clipboard_amiga.o
 	$(CC_AMIGA) $(AMIGA_FLAGS) -o $@ $^
 
 # The same tests again, on emulated Amigas.

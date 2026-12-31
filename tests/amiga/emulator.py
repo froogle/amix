@@ -29,6 +29,11 @@ fs-uae --base_dir=base --amiga_model={model} --kickstart_file=kick.rom \
 emulator=$!
 for i in $(seq {tenths}); do
   [ -e hd/done.txt ] && break
+  picture=$(cat hd/picture 2>/dev/null)
+  if [ -n "$picture" ] && [ "$picture" != taken ]; then
+    ffmpeg -loglevel error -y -f x11grab -video_size 1024x768 -i $DISPLAY -frames:v 1 "$picture.png"
+    echo taken >hd/picture
+  fi
   sleep .1
 done
 ffmpeg -loglevel error -y -f x11grab -video_size 1024x768 -i $DISPLAY -frames:v 1 screen.png
