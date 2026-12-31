@@ -179,8 +179,7 @@ static void step_run(Document *doc, const Step *s, bool undo)
         Change change = change_at(s, i, undo, moved);
         text_replace(&doc->text, change.at + moved, change.gone, put_in, change.added);
         put_in += change.added;
-        if (i == 0)
-            doc->last_change = change.at;
+        doc->last_change = change.at + moved + change.added;
         moved += change.added - change.gone;
     }
     for (View *view = doc->views; view; view = view->next_on_doc) {
@@ -504,6 +503,7 @@ bool document_init(Document *doc, const char *data, long len)
         document_free(doc);
         return false;
     }
+    doc->last_change = -1;
     document_set_language(doc, &language_text);
     doc->crlf = text_uses_crlf(&doc->text);
     h->cap = 8;

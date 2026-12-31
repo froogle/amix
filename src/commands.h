@@ -24,7 +24,7 @@ void find_next_char(void);
 void find_prev_char(void);
 void till_next_char(void);
 void till_prev_char(void);
-void repeat_last_find(void);
+void repeat_last_motion(void);
 void goto_line_start(void);
 void goto_line_end(void);
 void goto_first_nonblank(void);
@@ -32,9 +32,16 @@ void goto_column(void);
 void goto_line(void);
 void goto_file_start(void);
 void goto_last_line(void);
+void goto_last_change(void);
 void goto_window_top(void);
 void goto_window_center(void);
 void goto_window_bottom(void);
+void align_view_top(void);
+void align_view_center(void);
+void align_view_bottom(void);
+void align_view_middle(void);
+void scroll_up(void);
+void scroll_down(void);
 void page_up(void);
 void page_down(void);
 void half_page_up(void);
@@ -128,6 +135,18 @@ void remove_matching_selections(void);
 bool pattern_has_work(void);
 // True when the window may look different now.
 bool pattern_work(void);
+
+// ---- commands_match.c
+void match_brackets(void);
+void surround_add(void);
+void surround_replace(void);
+void surround_delete(void);
+void select_around(void);
+void select_inside(void);
+void goto_next_paragraph(void);
+void goto_previous_paragraph(void);
+void add_line_above(void);
+void add_line_below(void);
 
 // ---- commands_window.c
 void split_below(void);

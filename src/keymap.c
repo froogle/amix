@@ -1,7 +1,8 @@
 // Which key runs which command, as in Helix's default keymap.
 #include "commands.h"
 
-#define KEYMAP(title, bindings) {title, bindings, sizeof bindings / sizeof *bindings}
+#define KEYMAP(title, bindings) {title, bindings, sizeof bindings / sizeof *bindings, false}
+#define STICKY_KEYMAP(title, bindings) {title, bindings, sizeof bindings / sizeof *bindings, true}
 
 static const Binding goto_bindings[] = {
     {'g', goto_file_start, "Goto line number <n> else file start", 0},
@@ -19,8 +20,57 @@ static const Binding goto_bindings[] = {
     {'p', goto_previous_buffer, "Goto previous buffer", 0},
     {'a', goto_last_accessed_file, "Goto last accessed file", 0},
     {'m', goto_last_modified_file, "Goto last modified file", 0},
+    {'.', goto_last_change, "Goto last modification", 0},
 };
 static const Keymap goto_menu = KEYMAP("Goto", goto_bindings);
+
+static const Binding match_bindings[] = {
+    {'m', match_brackets, "Goto matching bracket", 0},
+    {'s', surround_add, "Surround add", 0},
+    {'r', surround_replace, "Surround replace", 0},
+    {'d', surround_delete, "Surround delete", 0},
+    {'a', select_around, "Select around object", 0},
+    {'i', select_inside, "Select inside object", 0},
+};
+static const Keymap match_menu = KEYMAP("Match", match_bindings);
+
+static const Binding left_bracket_bindings[] = {
+    {'p', goto_previous_paragraph, "Goto previous paragraph", 0},
+    {' ', add_line_above, "Add newline above", 0},
+};
+static const Keymap left_bracket_menu = KEYMAP("Left bracket", left_bracket_bindings);
+
+static const Binding right_bracket_bindings[] = {
+    {'p', goto_next_paragraph, "Goto next paragraph", 0},
+    {' ', add_line_below, "Add newline below", 0},
+};
+static const Keymap right_bracket_menu = KEYMAP("Right bracket", right_bracket_bindings);
+
+static const Binding view_bindings[] = {
+    {'z', align_view_center, "Align view center", 0},
+    {'c', align_view_center, "Align view center", 0},
+    {'t', align_view_top, "Align view top", 0},
+    {'b', align_view_bottom, "Align view bottom", 0},
+    {'m', align_view_middle, "Align view middle", 0},
+    {'k', scroll_up, "Scroll view up", 0},
+    {KEY_UP, scroll_up, "Scroll view up", 0},
+    {'j', scroll_down, "Scroll view down", 0},
+    {KEY_DOWN, scroll_down, "Scroll view down", 0},
+    {CTRL('b'), page_up, "Move page up", 0},
+    {KEY_PAGE_UP, page_up, "Move page up", 0},
+    {CTRL('f'), page_down, "Move page down", 0},
+    {KEY_PAGE_DOWN, page_down, "Move page down", 0},
+    {CTRL('u'), half_page_up, "Move page and cursor half up", 0},
+    {KEY_BACKSPACE, half_page_up, "Move page and cursor half up", 0},
+    {CTRL('d'), half_page_down, "Move page and cursor half down", 0},
+    {' ', half_page_down, "Move page and cursor half down", 0},
+    {'/', search_forward, "Search for regex pattern", 0},
+    {'?', search_backward, "Reverse search for regex pattern", 0},
+    {'n', search_next, "Select next search match", 0},
+    {'N', search_previous, "Select previous search match", 0},
+};
+static const Keymap view_menu = KEYMAP("View", view_bindings);
+static const Keymap sticky_view_menu = STICKY_KEYMAP("View", view_bindings);
 
 static const Binding new_split_bindings[] = {
     {'s', split_below_with_scratch, "Horizontal bottom split scratch buffer", 0},
@@ -92,7 +142,7 @@ static const Binding normal_bindings[] = {
     {'F', find_prev_char, "Move to previous occurrence of char", 0},
     {'t', till_next_char, "Move till next occurrence of char", 0},
     {'T', till_prev_char, "Move till previous occurrence of char", 0},
-    {ALT('.'), repeat_last_find, "Repeat last motion", 0},
+    {ALT('.'), repeat_last_motion, "Repeat last motion", 0},
     {'/', search_forward, "Search for regex pattern", 0},
     {'?', search_backward, "Reverse search for regex pattern", 0},
     {'n', search_next, "Select next search match", 0},
@@ -107,6 +157,11 @@ static const Binding normal_bindings[] = {
     {KEY_END, goto_line_end, "Goto line end", 0},
     {'G', goto_line, "Goto line", 0},
     {'g', 0, "Goto", &goto_menu},
+    {'m', 0, "Match", &match_menu},
+    {'[', 0, "Left bracket", &left_bracket_menu},
+    {']', 0, "Right bracket", &right_bracket_menu},
+    {'z', 0, "View", &view_menu},
+    {'Z', 0, "View", &sticky_view_menu},
     {CTRL('b'), page_up, "Move page up", 0},
     {KEY_PAGE_UP, page_up, "Move page up", 0},
     {CTRL('f'), page_down, "Move page down", 0},

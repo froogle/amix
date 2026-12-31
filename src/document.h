@@ -88,7 +88,7 @@ struct Document {
     long saved_id;       // the revision that is on disk
     View *views;
     Jump *jumps;
-    long last_change;    // where the latest edit was, for goto-last-change
+    long last_change;    // where the latest edit ended, or -1
     LineStates states;   // what the highlighter knows at the start of each line
 };
 

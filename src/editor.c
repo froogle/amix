@@ -188,6 +188,13 @@ void map_ranges(Range (*move)(Range r))
     selection_tidy(selection, current_text());
 }
 
+void move_repeatably(Range (*move)(Range r))
+{
+    ed.last_motion = move;
+    ed.last_motion_count = repeat_count();
+    map_ranges(move);
+}
+
 // Rows from the one at `top` down to `row`, giving up after `limit`.
 static int rows_between(const Text *t, Layout layout, Row top, const Row *row, int limit)
 {
@@ -295,14 +302,19 @@ static void run_command(void (*run)(void))
 
 static void normal_key(int key)
 {
-    const Keymap *map = ed.menu ? ed.menu : &normal_keys;
+    const Keymap *start = ed.sticky_menu ? ed.sticky_menu : &normal_keys;
+    const Keymap *map = ed.menu ? ed.menu : start;
     if (!ed.menu && take_digit(key))
         return;
     ed.menu = NULL;
     key_write(&ed.pending, key);
     const Binding *binding = find_binding(map, key);
-    if (key == KEY_ESC && map == &normal_keys)
+    if (key == KEY_ESC && map == ed.sticky_menu)
+        ed.sticky_menu = NULL;
+    else if (key == KEY_ESC && map == &normal_keys)
         exit_select_mode();
+    else if (binding && binding->menu && binding->menu->is_sticky)
+        ed.sticky_menu = binding->menu;
     else if (binding && binding->menu)
         ed.menu = binding->menu;
     else if (binding)
@@ -328,11 +340,15 @@ void editor_key(int key)
         key_write(&ed.macro_keys, key);
     if (ed.on_key) {
         void (*on_key)(int) = ed.on_key;
+        void (*on_escape)(void) = ed.on_escape;
         ed.on_key = NULL;
+        ed.on_escape = NULL;
         if (ed.mode == MODE_INSERT)
             buf_add(&ed.insert_keys, &key, sizeof key);
         if (key != KEY_ESC)
             on_key(key);
+        else if (on_escape)
+            on_escape();
         if (on_key != use_register || key == KEY_ESC)
             end_command();
     } else if (prompt.is_open) {

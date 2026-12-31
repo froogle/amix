@@ -28,6 +28,7 @@ typedef struct Keymap {
     const char *title;
     const Binding *bindings;
     int count;
+    bool is_sticky; // stays open until Esc
 } Keymap;
 
 typedef struct {
@@ -39,12 +40,15 @@ typedef struct {
     bool quit;                  // time to end the program
     long count;                 // typed before a command; 0 when none was
     const Keymap *menu;         // waiting for the next key of `g`, `m`...
+    const Keymap *sticky_menu;  // `Z`: used until Esc
     void (*on_key)(int key);    // a command waiting for one more key
+    void (*on_escape)(void);    // what to do when that is Esc, if anything
     Buf status;                 // message on the bottom line
     bool status_is_error;
     FindChar asked_find;        // f, t, F or T waiting for its character
-    FindChar last_find;         // for Alt-.
-    long last_find_count;
+    FindChar last_find;
+    Range (*last_motion)(Range); // for Alt-.
+    long last_motion_count;
     int search_register;        // where n and N get their pattern
     Buf pending;                // the keys of a command that isn't complete yet
     int chosen_register;        // picked with `"` for the next command; 0 when none was
@@ -86,6 +90,8 @@ long shown_from(const View *view, long line);
 void set_selection(Selection *next);
 // Run `move` on every range.
 void map_ranges(Range (*move)(Range r));
+// The same, and Alt-. will do it again with the same count.
+void move_repeatably(Range (*move)(Range r));
 // The rows a cursor may be on: `scrolloff` in from the top and bottom.
 void cursor_rows(const View *view, int *highest, int *lowest);
 // A line at or below the last one in the view.

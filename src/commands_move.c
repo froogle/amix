@@ -133,7 +133,7 @@ WORD_COMMAND(prev_big_word_start, WORD_START_PREV, true)
 static Range find_char(Range r)
 {
     long cursor = cursor_of(r);
-    long found = motion_find(current_text(), cursor, ed.last_find, ed.last_find_count);
+    long found = motion_find(current_text(), cursor, ed.last_find, ed.last_motion_count);
     if (found < 0)
         return r;
     Range from = is_extending() ? r : range_make(cursor, cursor);
@@ -148,8 +148,7 @@ static void find_typed_char(int key)
         return;
     ed.last_find = ed.asked_find;
     ed.last_find.wanted = key;
-    ed.last_find_count = repeat_count();
-    map_ranges(find_char);
+    move_repeatably(find_char);
 }
 
 static void ask_for_char(bool forward, bool onto)
@@ -178,10 +177,10 @@ void till_prev_char(void)
     ask_for_char(false, false);
 }
 
-void repeat_last_find(void)
+void repeat_last_motion(void)
 {
-    for (long n = repeat_count(); n > 0 && ed.last_find_count > 0; n--)
-        map_ranges(find_char);
+    for (long n = repeat_count(); n > 0 && ed.last_motion; n--)
+        map_ranges(ed.last_motion);
 }
 
 // ---- Within a line
@@ -269,6 +268,13 @@ void goto_file_start(void)
     put_every_cursor(0);
 }
 
+void goto_last_change(void)
+{
+    long pos = ed.view->doc->last_change;
+    if (pos >= 0)
+        put_every_cursor(pos);
+}
+
 void goto_last_line(void)
 {
     save_jump();
@@ -326,6 +332,43 @@ void goto_window_bottom(void)
     goto_window_row(last_row_in_window() - highest - (repeat_count() - 1));
 }
 
+// Scroll so that the cursor is this many rows from the top, if it may be there.
+static void put_cursor_row_at(int row)
+{
+    Text *t = current_text();
+    long cursor = cursor_of(selection_primary(&ed.view->selection));
+    Row top = row_at(t, view_layout(ed.view), cursor);
+    for (; row > 0 && row_up(t, view_layout(ed.view), &top); row--) {
+    }
+    ed.view->top = top.start;
+}
+
+void align_view_top(void)
+{
+    put_cursor_row_at(0);
+}
+
+void align_view_center(void)
+{
+    put_cursor_row_at(ed.view->height / 2);
+}
+
+void align_view_bottom(void)
+{
+    put_cursor_row_at(ed.view->height - 1);
+}
+
+// Scroll sideways so that the cursor is in the middle.
+void align_view_middle(void)
+{
+    Text *t = current_text();
+    long cursor = cursor_of(selection_primary(&ed.view->selection));
+    Row row = row_at(t, view_layout(ed.view), cursor);
+    long column = row_column(t, view_layout(ed.view), &row, cursor);
+    int half = (ed.view->width - gutter_width(ed.view)) / 2;
+    ed.view->left = column > half ? column - half : 0;
+}
+
 static void scroll_view(long rows)
 {
     Row top = row_at(current_text(), view_layout(ed.view), ed.view->top);
@@ -358,6 +401,16 @@ void scroll_rows(long rows)
     scroll_view(rows);
     if (ed.view->top != top)
         follow_window();
+}
+
+void scroll_up(void)
+{
+    scroll_rows(-repeat_count());
+}
+
+void scroll_down(void)
+{
+    scroll_rows(repeat_count());
 }
 
 void page_up(void)

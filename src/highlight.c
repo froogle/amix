@@ -219,6 +219,20 @@ void highlight_work(Document *doc, long bytes)
     }
 }
 
+void highlight_reach(Document *doc, long line)
+{
+    while (!highlight_is_done(doc) && text_first_stale(&doc->text) <= line)
+        highlight_work(doc, 1);
+}
+
+int highlight_depth(Document *doc, long line)
+{
+    if (!has_colours(doc) || text_state(&doc->text, line) == STATE_UNKNOWN)
+        return -1;
+    const LineState *state = state_before(doc, line);
+    return doc->language->highlight == highlight_python ? state->python.depth : state->c.depth;
+}
+
 const unsigned char *highlight_line(Document *doc, long line)
 {
     if (!has_colours(doc) || text_state(&doc->text, line) == STATE_UNKNOWN)

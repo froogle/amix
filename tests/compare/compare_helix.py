@@ -44,8 +44,10 @@ Qlx<esc>Q q 2j 2k "ay "ap "bd "bP "#p ".P 2p 3R 2> 2<lt> 2u 2U iab<esc>. 2.
 /a<ret> /b|foo<ret> ?a<ret> ?\\s<ret> /^<ret> /$<ret> n N 2n v/b<ret> vn * <A-*> *n xsa<ret> %s\\w+<ret> %s^<ret> %s$<ret> %s\\n<ret>
 %sx*<ret> %S\\s<ret> xSb<ret> %sab|.<ret>K[ab]<ret> %s\\w+<ret><A-K>a<ret> /<ret> /B<ret> /ab<C-w>b<ret> /(<ret> s<ret> /xb<left><backspace><ret>
 /a<ret>/b<ret>/<up><up><ret> %s\\d<esc> /b<esc> /<C-r>"<ret>
-A(x)<esc> o{<ret>x<esc> a{<ret><esc> ox<C-r>"y<esc> iab<left>c<esc> ia<home>b<end>c<esc> i<S-tab><esc> i<C-d><esc> i<A-d><esc>""".split()
-WINDOW_KEYS = "/9<ret> ?1<ret> n N gt gc gb 3gt 99gt 3gb 99gb <C-d> <C-u> <C-f> <C-b> 3<C-d> 2<C-f> 10j 20gg v ge 5k w x C".split()
+A(x)<esc> o{<ret>x<esc> a{<ret><esc> ox<C-r>"y<esc> iab<left>c<esc> ia<home>b<end>c<esc> i<S-tab><esc> i<C-d><esc> i<A-d><esc>
+mm vmm mi( ma( mim mam 2mam mi" miw maw miW maW mip map 2mip ms( ms" ms<ret> mr([ mrm" md( mdm 2mdm mr(<esc>
+]p [p 2]p v]p v[p g. <C-o> <C-i> <C-s> gg<C-o> 2<C-o>""".split()
+WINDOW_KEYS = "zz zt zb zj zk 3zj Zjjk<esc> /9<ret> ?1<ret> n N gt gc gb 3gt 99gt 3gb 99gb <C-d> <C-u> <C-f> <C-b> 3<C-d> 2<C-f> 10j 20gg v ge 5k w x C".split()
 PIECES = ["a", "b", "ab", "abc", " ", " ", "  ", ".", "(", ")", "12", "-7", "\n", "\n", "\n\n", "\t", "foo_bar", "A.b"]
 
 

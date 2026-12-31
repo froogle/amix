@@ -1,0 +1,235 @@
+// Brackets, surrounding, selecting objects, and moving the view.
+#include <string.h>
+
+#include "buffers.h"
+#include "splits.h"
+#include "typing.h"
+
+static void check_code(const Language *language, const char *before, const char *keys, const char *after, int line)
+{
+    open_marked(before);
+    document_set_language(ed.view->doc, language);
+    press(keys);
+    check_same(marked_text(), after, __FILE__, line);
+    close_editor();
+}
+#define check_c(before, keys, after) check_code(&language_c, (before), (keys), (after), __LINE__)
+#define check_cpp(before, keys, after) check_code(&language_cpp, (before), (keys), (after), __LINE__)
+#define check_python(before, keys, after) check_code(&language_python, (before), (keys), (after), __LINE__)
+
+static void check_message(const char *before, const char *keys, const char *want, int line)
+{
+    open_marked(before);
+    press(keys);
+    check_same(buf_string(&ed.status), want, __FILE__, line);
+    check_same(marked_text(), before, __FILE__, line);
+    close_editor();
+}
+#define check_says(before, keys, want) check_message((before), (keys), (want), __LINE__)
+
+static void brackets_in_plain_text(void)
+{
+    check_keys("#[(|]#a (b) c)", "mm", "(a (b) c#[)|]#");
+    check_keys("(a (b) c#[)|]#", "mm", "#[(|]#a (b) c)");
+    check_keys("(#[a|]#)", "mm", "(#[a|]#)");
+    check_keys("#[(|]# [", "mm", "#[(|]# [");
+    check_keys("a #[<|]#b>", "vmm", "a #[<b>|]#");
+    check_keys("#[{|]#} #([|)#]", "mm", "{#[}|]# [#(]|)#");
+}
+
+static void brackets_in_programs(void)
+{
+    // From anywhere inside, to the end of the innermost pair and back.
+    check_c("f(a, #[b|]#[1]);", "mm", "f(a, b[1]#[)|]#;");
+    check_c("f(a, #[b|]#[1]);", "mmmm", "f#[(|]#a, b[1]);");
+    // Those in strings and comments don't count.
+    check_c("#[{|]# \"}\" '}' /* } */ }", "mm", "{ \"}\" '}' /* } */ #[}|]#");
+    check_c("{ // }\n#[a|]# }", "mm", "{ // }\na #[}|]#");
+    check_c("f(\"#[a|]#(\" \"b\");", "mm", "f(\"a(#[\"|]# \"b\");");
+    check_c("f(\"a\\\"b\" \"#[c|]#\");", "mmmm", "f(\"a\\\"b\" #[\"|]#c\");");
+    check_c("// #[(|]#a)\n", "mm", "// (a#[)|]#\n");
+    // A } closes what was left open.
+    check_c("{ f(a#[;|]# }", "mm", "{ f(a; #[}|]#");
+    check_c("#[{|]# f(a; g[b; }", "mm", "{ f(a; g[b; #[}|]#");
+    check_c("#[(|]# }", "mm", "#[(|]# }");
+    // Only a template's < is a bracket.
+    check_cpp("a #[<|]# b; c<d> e;", "mm", "a #[<|]# b; c<d> e;");
+    check_cpp("std::vector#[<|]#int> v;", "mm", "std::vector<int#[>|]# v;");
+    check_python("x = f\"a{#[b|]#[0]}c\"\n", "mm", "x = f\"a{b[0]#[}|]#c\"\n");
+    check_python("f\"a{b['#[c|]#']}d\" \"e\"\n", "mm", "f\"a{b['c#['|]#]}d\" \"e\"\n");
+    // Not pairs: b"", f"" and """a""".
+    check_python("f\"a{b}#[\"|]# \"e\"\n", "mm", "f\"a{b}#[\"|]# \"e\"\n");
+    check_python("f(b\"#[a|]#\")\n", "mm", "f(b\"a\"#[)|]#\n");
+    check_python("f(\"\"\"#[a|]#\n\"\"\")\n", "mm", "f(\"\"\"a\n\"\"\"#[)|]#\n");
+}
+
+static void far_brackets(void)
+{
+    Buf text = {0};
+    buf_add_string(&text, "{\n");
+    for (int i = 0; i < 3000; i++)
+        buf_add_string(&text, "    f(a[1], \"}\"); // }\n");
+    buf_add_string(&text, "}\n");
+    editor_init(40, 12);
+    show_document(add_document(buf_string(&text), text.len));
+    document_set_language(ed.view->doc, &language_c);
+    press("mm");
+    check(range_from(selection_primary(&ed.view->selection)) == text.len - 2);
+    press("mm");
+    check(range_from(selection_primary(&ed.view->selection)) == 0);
+    // In plain text it gives up long before.
+    document_set_language(ed.view->doc, &language_text);
+    press("ggddOa<esc>ge");
+    long before = range_from(selection_primary(&ed.view->selection));
+    press("mm");
+    check(range_from(selection_primary(&ed.view->selection)) == before);
+    close_editor();
+    buf_free(&text);
+}
+
+static void surrounding(void)
+{
+    check_keys("#[ab|]# #(|c)#", "ms(", "#[(ab)|]# #(|(c))#");
+    check_keys("#[ab|]#", "ms]", "#[[ab]|]#");
+    check_keys("#[ab|]#", "ms\"", "#[\"ab\"|]#");
+    check_keys("#[ab|]#", "ms<ret>", "#[\nab\n|]#");
+    check_keys("#[ab|]#", "ms<esc>", "#[ab|]#");
+    check_keys("(#[a|]#)", "md(", "#[a|]#");
+    check_keys("((#[a|]#))", "2md)", "(#[a|]#)");
+    check_keys("[(#[a|]#)]", "2mdm", "(#[a|]#)");
+    check_keys("\"#[a|]# \" \"#(b|)#\"", "md\"", "#[a|]#  #(b|)#");
+    check_keys("(#[a|]#)", "mr({", "{#[a|]#}");
+    check_keys("(#[a|]#)", "mrm'", "'#[a|]#'");
+    check_keys("(#[a|]#)", "mr(<esc>", "(#[a|]#)");
+    check_keys("(#[a|]#)", "mr({u", "(#[a|]#)");
+    check_keys("(#[a|]#) (#(b|)#)", "mr([", "[#[a|]#] [#(b|)#]");
+    check_says("#[a|]#b", "md(", "Surround pair not found around all cursors");
+    check_says("a#[b|]#", "md(", "Cursor range exceeds text length");
+    check_says("\"a#[\"|]# ", "md\"", "Cursor on ambiguous surround pair");
+    check_says("(#[a|]#b#(c|)#)", "md(", "Cursors overlap for a single surround pair range");
+}
+
+static void replacing_shows_the_pair(void)
+{
+    open_marked("(#[a|]#)");
+    press("mr(");
+    check_text(marked_text(), "#[(|]#a#()|)#");
+    press("<esc>");
+    check_text(marked_text(), "(#[a|]#)");
+    close_editor();
+}
+
+static void words_and_pairs_as_objects(void)
+{
+    check_keys("ab #[c|]#d. e", "miw", "ab #[cd|]#. e");
+    check_keys("ab #[c|]#d  e", "maw", "ab #[cd  |]#e");
+    check_keys("ab  c#[d|]#", "maw", "ab#[  cd|]#");
+    check_keys("ab #[c|]#d. e", "miW", "ab #[cd.|]# e");
+    check_keys("ab. #[ |]#e", "miw", "ab. #[ |]#e");
+    check_keys("ab.#[ |]#e", "miW", "#[ab.|]# e");
+    check_keys("(a #[b|]# c)", "mi(", "(#[a b c|]#)");
+    check_keys("(a #[|b]# c)", "ma)", "#[|(a b c)]#");
+    check_keys("[(#[a|]#)]", "2mam", "#[[(a)]|]#");
+    check_keys("[(#[a|]#)]", "mammam", "#[[(a)]|]#");
+    check_keys("[(#[a|]#)]", "mamma3", "[#[(a)|]#]");
+    check_keys("\"a #[b|]#\" ", "mi\"", "\"#[a b|]#\" ");
+    check_keys("#[a|]# b", "mi(", "#[a|]# b");
+    check_c("f(#[a|]#, \"b)\") ;", "mim", "f(#[a, \"b)\"|]#) ;");
+    // Several at once, with nothing left in them.
+    check_keys("(#[a|]#) (#(b|)#)", "mi(d", "(#[)|]# (#()|)#");
+}
+
+static void paragraphs(void)
+{
+    check_keys("#[a|]#\nb\n\n\nc\n", "]p", "#[a\nb\n\n\n|]#c\n");
+    check_keys("#[a|]#\nb\n\n\nc\nd\n\ne\n", "2]p", "#[a\nb\n\n\nc\nd\n\n|]#e\n");
+    check_keys("#[a|]#\nb\n\n\nc\nd\n\ne\n", "]p<A-.>", "a\nb\n\n\n#[c\nd\n\n|]#e\n");
+    check_keys("#[a|]#\nb\n\n\nc\nd\n\ne\n", "v]p]p", "#[a\nb\n\n\nc\nd\n\n|]#e\n");
+    check_keys("a\nb\n\n\nc\n#[d|]#\n", "[p", "a\nb\n\n\n#[|c\nd]#\n");
+    check_keys("a\n#[b|]#\n\n\nc\nd\n", "mip", "#[a\nb\n|]#\n\nc\nd\n");
+    check_keys("a\n#[b|]#\n\n\nc\nd\n", "map", "#[a\nb\n\n\n|]#c\nd\n");
+    check_keys("a\nb\n#[\n|]#c\nd\n", "mip", "a\nb\n\n#[c\nd\n|]#");
+    check_keys("#[a|]#\n\nb\n\nc\n", "2map", "#[a\n\nb\n\n|]#c\n");
+}
+
+static void empty_lines(void)
+{
+    check_keys("a\n#[b|]#\nc", "] ", "a\n#[b|]#\n\nc");
+    check_keys("a\n#[b|]#\nc", "2[ ", "a\n\n\n#[b|]#\nc");
+    check_keys("#[a|]#", "] ", "#[a|]#\n");
+    check_keys("#[a|]#\r\nb", "] ", "#[a|]#\r\n\r\nb");
+}
+
+static void the_last_change(void)
+{
+    check_keys("a\n#[b|]#\nc", "ixy<esc>ggg.", "a\nxy#[b|]#\nc");
+    check_keys("a\n#[b|]#\nc", "gg.g.", "#[a|]#\nb\nc");
+}
+
+static long top_line(void)
+{
+    return text_line_of(current_text(), ed.view->top);
+}
+
+static void moving_the_view(void)
+{
+    Buf text = {0};
+    for (int i = 0; i < 100; i++)
+        buf_printf(&text, "%d 456789 123456789 123456789 123456789 123456789 123456789\n", i % 10);
+    editor_init(40, 12);
+    show_document(add_document(buf_string(&text), text.len));
+    ed.settings.scrolloff = 2;
+    press("50Gzz");
+    check(top_line() == 49 - 5);
+    press("zt");
+    check(top_line() == 49 - 2);
+    press("zb");
+    check(top_line() == 49 - 9 + 2);
+    press("zz3zj");
+    check(top_line() == 49 - 5 + 3);
+    press("zk");
+    check(top_line() == 49 - 5 + 2);
+    // Z stays open until Esc, and other keys do nothing in it.
+    press("Zjjx3j");
+    check(top_line() == 49 - 5 + 7);
+    long top = top_line();
+    press("<esc>j");
+    check(top_line() == top && ed.view->selection.count == 1);
+    press("30lzm");
+    check(ed.view->left == 30 - (40 - gutter_width(ed.view)) / 2);
+    close_editor();
+    buf_free(&text);
+}
+
+static void no_memory(void)
+{
+    static const char *const keys[] = {"ms(", "mr([", "md(", "] "};
+    for (unsigned i = 0; i < sizeof keys / sizeof *keys; i++)
+        for (long nth = 1;; nth++) {
+            open_marked("[(#[a|]#) (#(b|)#)]");
+            mem_fail_at = nth;
+            press(keys[i]);
+            bool failed = mem_fail_at == 0;
+            mem_fail_at = 0;
+            check(ed.view->selection.count == 2);
+            check(!failed || ed.status_is_error || document_is_modified(ed.view->doc));
+            close_editor();
+            if (!failed)
+                break;
+        }
+}
+
+void tests(void)
+{
+    brackets_in_plain_text();
+    brackets_in_programs();
+    far_brackets();
+    surrounding();
+    replacing_shows_the_pair();
+    words_and_pairs_as_objects();
+    paragraphs();
+    empty_lines();
+    the_last_change();
+    moving_the_view();
+    no_memory();
+}
