@@ -3,6 +3,10 @@
 #ifndef LINE_STATE_H
 #define LINE_STATE_H
 
+// A longer line is left plain, and only this much of it counts for the lines
+// below, so that no line takes long.
+#define MOST_OF_A_LINE 2000
+
 // Only bytes, so that two states are the same when all their bytes are.
 #define MAX_LEVELS 24
 #define MAX_RAW_MARK 16
@@ -26,14 +30,32 @@ typedef struct {
     unsigned char parameters[MAX_PARAMETERS][2];
 } CState;
 
+#define MAX_PYTHON_LEVELS 20
+#define MAX_PYTHON_SCOPES 8
+#define MAX_PYTHON_NAMES 32
+#define MAX_PYTHON_IMPORTS 20
+
+typedef struct {
+    unsigned char statement; // how it started; see Statement
+    unsigned char last;      // what came just before
+    unsigned char goes_on;   // after a backslash
+    unsigned char depth;
+    unsigned char scope_count;
+    unsigned char name_count;
+    unsigned char levels[MAX_PYTHON_LEVELS];
+    unsigned char scopes[MAX_PYTHON_SCOPES][2]; // where each is, and its first name
+    unsigned char names[MAX_PYTHON_NAMES][3];
+} PythonState;
+
 typedef union __attribute__((aligned(4))) {
     CState c;
+    PythonState python;
 } LineState;
 
 // Gives every byte of the line a style, and turns the state into that of the
 // next line. All zero is the state at the start of a file.
 typedef void HighlightLine(LineState *state, const char *line, int len, unsigned char *styles);
 
-HighlightLine highlight_c, highlight_cpp;
+HighlightLine highlight_c, highlight_cpp, highlight_python;
 
 #endif

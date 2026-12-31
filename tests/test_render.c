@@ -366,6 +366,54 @@ static void colours_of_code(void)
 }
 
 // Colours far down wait until no key does, and then come by themselves.
+// Shows what amix would, with the work done in small pieces.
+static void work_and_draw(void)
+{
+    while (editor_has_work())
+        if (editor_work())
+            render(&grid);
+}
+
+static void colours_in_two_splits(void)
+{
+    Buf text = {0};
+    for (int i = 0; i < 400; i++)
+        buf_printf(&text, "int number = %d; // and a comment that makes it longer\n", i);
+    start(buf_string(&text), 120, 50);
+    buf_free(&text);
+    document_set_language(ed.view->doc, &language_c);
+    press("<C-w>v");
+    render(&grid);
+    work_and_draw();
+    press("ggi/*<esc>");
+    render(&grid);
+    // The window is right long before the end of the file is.
+    bool changed = false;
+    while (editor_has_work() && !changed)
+        changed = editor_work();
+    check(changed && editor_has_work());
+    render(&grid);
+    work_and_draw();
+    Grid fresh = {0};
+    check(grid_resize(&fresh, 120, 50));
+    render(&fresh);
+    check(memcmp(fresh.cells, grid.cells, 120L * 50 * sizeof(Cell)) == 0);
+    grid_free(&fresh);
+    stop();
+}
+
+// A link is underlined, but not the blank after it.
+static void underlines_that_stop(void)
+{
+    start("// http://a.b c", 20, 8);
+    ed.settings.line_numbers = LINE_NUMBERS_NONE;
+    document_set_language(ed.view->doc, &language_c);
+    render(&grid);
+    check(grid.cells[4].mods & UNDERLINED);
+    check(!(grid.cells[13].mods & UNDERLINED));
+    stop();
+}
+
 static void colours_that_follow(void)
 {
     Buf text = {0};
@@ -410,4 +458,6 @@ void tests(void)
     tiny_windows();
     colours_of_code();
     colours_that_follow();
+    colours_in_two_splits();
+    underlines_that_stop();
 }

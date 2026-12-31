@@ -37,7 +37,8 @@ static char letter_for(StyleName style)
 {
     static const char letters[STYLE_COUNT] = {
         [UI_TEXT] = ' ', [UI_ERROR] = '!', [SYN_ATTRIBUTE] = 'a', [SYN_COMMENT] = 'c', [SYN_CONSTANT] = 'C',
-        [SYN_CONSTANT_BUILTIN] = 'N', [SYN_BOOLEAN] = 'B', [SYN_CHARACTER] = 'h', [SYN_ESCAPE] = 'e', [SYN_NUMBER] = 'n',
+        [SYN_CONSTANT_BUILTIN] = 'N', [SYN_BOOLEAN] = 'B', [SYN_CHARACTER] = 'h', [SYN_ESCAPE] = 'e', [SYN_NUMBER] = 'n', [SYN_INTEGER] = 'n', [SYN_FLOAT] = 'D',
+        [SYN_FUNCTION_BUILTIN] = 'b', [SYN_METHOD] = 'y', [SYN_IMPORT] = 'I', [SYN_KEYWORD_FUNCTION] = 'd', [SYN_PUNCTUATION_SPECIAL] = '{',
         [SYN_CONSTRUCTOR] = 'K', [SYN_FUNCTION] = 'f', [SYN_FUNCTION_SPECIAL] = 'F', [SYN_KEYWORD] = 'k',
         [SYN_CONTROL] = 'g', [SYN_CONDITIONAL] = 'i', [SYN_EXCEPTION] = 'x', [SYN_REPEAT] = 'l', [SYN_RETURN] = 'r',
         [SYN_DIRECTIVE] = '#', [SYN_KEYWORD_OPERATOR] = 'o', [SYN_STORAGE_MODIFIER] = 's', [SYN_STORAGE_TYPE] = 'S',
@@ -96,8 +97,8 @@ static void c_statements(void)
         "    rrrrrr (TTT t(v = kkkkkk(ttt( = nnnnnn,",
         "}",
         "(",
-        "int it;", // no parameter any more
-        "ttt vv,");
+        "int it; i++-1; i = -1;", // no parameter any more
+        "ttt vv, v===n, v = nn,");
     check_lines(language_c,
         "typedef struct { int a, *b; void (*f)(int); } Bar;",
         "SSSSSSS SSSSSS ( ttt m, tm, tttt (tm((ttt(, ( TTT,",
@@ -175,6 +176,105 @@ static void strings_and_comments(void)
         "  \"\" \"\" (\"\"\", ttt");
 }
 
+static void python_statements(void)
+{
+    check_lines(language_python,
+        "import os.path, sys as system",
+        "IIIIII MM,vvvv, MMM gg MMMMMM",
+        "from .foo import (Bar as Baz, MAX_X,",
+        "gggg ,MMM IIIIII (TTT gg TTT, CCCCC,",
+        "    qux)",
+        "    MMM(",
+        "@foo.bar(x)",
+        "fvvv,yyy(v(",
+        "class Foo(Base, metaclass=Meta):",
+        "kkkkk TTT(TTTT, vvvvvvvvv=TTTT(,",
+        "    x: Dict[str, foo.bar] = None",
+        "    v, TTTT(ttt, TTT,TTT( = NNNN",
+        "    async def g(self): await self.x()",
+        "    kkkkk ddd f(VVVV(, ggggg VVVV,y((");
+}
+
+static void python_names(void)
+{
+    check_lines(language_python,
+        "import json",
+        "IIIIII MMMM",
+        "def f(self, a, *args, b: int = 3) -> foo:",
+        "ddd f(VVVV, p, =pppp, p, ttt = n( == TTT,",
+        "    return a + b[args] + json.a(lambda q: q + a, q)",
+        "    rrrrrr p = p(pppp( = MMMM,p(dddddd p, p = p, v(",
+        "",
+        "",
+        "    # a and b",
+        "    c c ccc c",
+        "    c = a",
+        "    v = p",
+        "a = b",
+        "v = v",
+        "def __init__(self): super().run(Foo(1), len(json))",
+        "ddd KKKKKKKK(VVVV(, bbbbb((,yyy(KKK(n(, bbb(MMMM((");
+}
+
+static void python_words_that_are_names(void)
+{
+    check_lines(language_python,
+        "match x:",
+        "iiiii v,",
+        "    case Foo(a=1, b=c) | _ if x is not None:",
+        "    iiii TTT(v=n, v=M( =   ii v oo ooo NNNN,",
+        "        pass",
+        "        gggg",
+        "match = case.type(print)",
+        "vvvvv = vvvv,yyyy(vvvvv(",
+        "print a; print(a)",
+        "kkkkk v, bbbbb(v(",
+        "for i in [j for j in a if j in b]: yield from c",
+        "lll v ll (v lll v ll v ii v oo v(, rrrrr rrrr v",
+        "raise ValueError from e",
+        "xxxxx tttttttttt xxxx v");
+}
+
+static void python_strings(void)
+{
+    check_lines(language_python,
+        "a = f\"b {c!r:>{d}} {{e}}\\n\" rb'\\n' '\\q'",
+        "v = \"\"\" {v\"\",\"(v({ \"\"\"\"\"ee\" \"\"\"\"\"\" \"\"\"\"",
+        "a = f\"\"\"{",
+        "v = \"\"\"\"{",
+        "    foo(a, 'x')} \\x41",
+        "    fff(v, \"\"\"({ eeee",
+        "\"\"\"; b = 'goes \\",
+        "\"\"\", v = \"\"\"\"\" e",
+        "on'; 1.5e3 + 0x1F",
+        "\"\"\", DDDDD = nnnn");
+}
+
+// What is still being typed doesn't spoil the lines below it.
+static void python_unfinished(void)
+{
+    check_lines(language_python,
+        "c = 'never + 1",
+        "v =  vvvvv = n",
+        "def f(a:",
+        "ddd f(p,",
+        "def g(b): pass",
+        "ddd f(p(, gggg");
+}
+
+static void python_very_long_line(void)
+{
+    char code[2100];
+    memset(code, 'x', sizeof code);
+    memcpy(code, "a = ('", 6);
+    memcpy(code + 2080, "')\n'b'", 6);
+    open_text(code, 2086, &language_python);
+    finish_colours();
+    check(highlight_line(&doc, 0) == NULL);
+    check(highlight_line(&doc, 1)[1] == SYN_STRING);
+    close_text();
+}
+
 // ---- After changes
 
 static void replace(long start, long end, const char *with, long len)
@@ -185,9 +285,26 @@ static void replace(long start, long end, const char *with, long len)
     edit_free(&list);
 }
 
-static int state_of(const Document *of, long line)
+static LineState state_of(const Document *of, long line)
 {
-    return text_state(&of->text, line);
+    int number = text_state(&of->text, line);
+    return number == 0 ? (LineState){0} : of->states.states[number];
+}
+
+// Whether each line looks as it does when it is worked out from the text.
+static bool looks_right(void)
+{
+    for (long line = 0; line < text_line_count(&doc.text); line++) {
+        static char text[MOST_OF_A_LINE];
+        static unsigned char wanted[MOST_OF_A_LINE];
+        long start = text_line_start(&doc.text, line), len = text_line_end(&doc.text, line) - start;
+        LineState state = state_of(&doc, line);
+        text_copy(&doc.text, start, len, text);
+        doc.language->highlight(&state, text, len, wanted);
+        if (len > 0 && memcmp(highlight_line(&doc, line), wanted, len) != 0)
+            return false;
+    }
+    return true;
 }
 
 // Whatever was changed, and however far the work had got each time, it ends as
@@ -197,6 +314,7 @@ static void random_changes(const Language *language)
     static const char *const pieces[] = {
         "/*", "*/", "//", "\"", "\\\n", "\n", "\n", "\n", "{", "}", "(", ")", "R\"x(", ")x\"", "#define A", "#if", "int a", ";",
         "struct", "foo", " ", "'", "<", ">", ", ", "*", "::", "return", "= 3", "?", ":", "[", "]",
+        "'''", "f\"{", "}\"", "def f(a):\n", "    ", "lambda b:", "import a", "#",
     };
     open_text("", 0, language);
     for (int round = 0; round < 1500; round++) {
@@ -224,8 +342,9 @@ static void random_changes(const Language *language)
         highlight_work(&fresh, 1000000);
         bool same = highlight_is_done(&fresh);
         for (long line = 1; line < text_line_count(&doc.text) && same; line++)
-            same = memcmp(&doc.states.states[state_of(&doc, line)], &fresh.states.states[state_of(&fresh, line)], sizeof(LineState)) == 0;
-        check(same);
+            same = memcmp(&(LineState[]){state_of(&doc, line)}, &(LineState[]){state_of(&fresh, line)}, sizeof(LineState)) == 0;
+        check(same && doc.text.stale_count == 0);
+        check(looks_right());
         document_free(&fresh);
         free(copy);
     }
@@ -304,8 +423,47 @@ static void no_memory(void)
     }
 }
 
+// Each key in a parameter's name changes what every line of the function has to
+// remember. What isn't needed any more must not pile up.
+static void typing_a_parameter(void)
+{
+    Buf text = {0};
+    buf_add_string(&text, "int f(int a)\n{\n");
+    for (int i = 0; i < 50; i++)
+        buf_printf(&text, "%*s(a,\n", i % 20, "");
+    for (int i = 0; i < 20; i++)
+        buf_add_string(&text, "{\n");
+    open_text(text.data, text.len, &language_c);
+    buf_free(&text);
+    for (int i = 0; i < 2000; i++) {
+        replace(11, 11, i % 2 ? "b" : "c", 1);
+        if (i % 20 == 19)
+            replace(11, 31, "", 0);
+        finish_colours();
+    }
+    check(doc.states.count <= 512 && doc.states.cap <= 512);
+    check(looks_right());
+
+    // It goes on without memory as long as what is left behind makes room.
+    for (int i = 0; i < 100; i++) {
+        replace(11, 11, "d", 1);
+        mem_fail_at = 1;
+        finish_colours();
+        mem_fail_at = 0;
+    }
+    check(!doc.states.failed && looks_right());
+    close_text();
+}
+
 static void other_languages(void)
 {
+    // The same text again, in another language.
+    open_text("class a;", 8, &language_c);
+    check(looks_right());
+    document_set_language(&doc, &language_cpp);
+    check(looks_right());
+    close_text();
+
     open_text("int a; /*\nb", 11, &language_c);
     finish_colours();
     check(highlight_line(&doc, 1)[0] == SYN_COMMENT);
@@ -322,11 +480,19 @@ void tests(void)
     cpp_statements();
     preprocessor_lines();
     strings_and_comments();
+    python_statements();
+    python_names();
+    python_words_that_are_names();
+    python_strings();
+    python_unfinished();
+    python_very_long_line();
     random_changes(&language_c);
     random_changes(&language_cpp);
+    random_changes(&language_python);
     long_text();
     very_long_line();
     deep_brackets();
     no_memory();
+    typing_a_parameter();
     other_languages();
 }

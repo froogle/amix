@@ -181,6 +181,15 @@ long text_first_stale(Text *t)
     return t->first_stale;
 }
 
+void text_renumber_states(Text *t, const unsigned short *numbers)
+{
+    for (long line = 0; line < text_line_count(t); line++) {
+        Line *entry = line_entry(t, line);
+        if (entry->state != STATE_UNKNOWN)
+            entry->state = numbers[entry->state];
+    }
+}
+
 void text_forget_states(Text *t)
 {
     for (long line = 1; line < text_line_count(t); line++) {

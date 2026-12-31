@@ -351,6 +351,8 @@ static bool is_sign_of_number(int at)
     if ((c != '-' && c != '+') || !has_digit)
         return false;
     int before = line.count > 0 ? line.tokens[line.count - 1].kind : line.state->last;
+    if (at >= 2 && line.text[at - 1] == line.text[at - 2] && (line.text[at - 1] == '+' || line.text[at - 1] == '-'))
+        return false; // i++-1
     if (before == ')' && line.count > 1) {
         const Token *inside = &line.tokens[line.count - 2];
         return inside->kind == '*' || (inside->kind == KEYWORD && inside->role == TYPE_WORD); // a cast

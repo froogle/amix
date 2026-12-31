@@ -4,9 +4,6 @@
 
 #include "document.h"
 
-// A longer line is left plain, and only this much of it counts for the lines
-// below, so that no line takes long.
-#define MOST_OF_A_LINE 2000
 // An empty line takes time too.
 #define COST_OF_A_LINE 20
 
@@ -37,6 +34,13 @@ static unsigned short *place_of(const LineStates *states, const LineState *state
     return &states->table[at];
 }
 
+static void fill_table(LineStates *states)
+{
+    memset(states->table, 0, states->table_size * sizeof *states->table);
+    for (long i = 1; i < states->count; i++)
+        *place_of(states, &states->states[i]) = i;
+}
+
 static bool grow(LineStates *states)
 {
     long cap = states->cap ? states->cap * 2 : 64;
@@ -47,30 +51,61 @@ static bool grow(LineStates *states)
     unsigned short *table = mem_get(cap * 2 * sizeof *table);
     if (!table)
         return false;
-    memset(table, 0, cap * 2 * sizeof *table);
     mem_free(states->table);
     states->table = table;
     states->table_size = cap * 2;
     states->cap = cap;
-    for (long i = 1; i < states->count; i++)
-        *place_of(states, &states->states[i]) = i;
+    fill_table(states);
     return true;
 }
 
-// Its number, or -1 when there is no room for another.
-static int number_of(LineStates *states, const LineState *state)
+// Forgets the states that no line has any more, as typing leaves many behind.
+// The others get new numbers. This takes no memory, so it helps when there is
+// none left.
+static void drop_unused(Document *doc)
 {
+    LineStates *states = &doc->states;
+    unsigned short *numbers = states->table; // it is filled again below
+    memset(numbers, 0, states->table_size * sizeof *numbers);
+    for (long line = 1; line < text_line_count(&doc->text); line++)
+        if (text_state(&doc->text, line) != STATE_UNKNOWN)
+            numbers[text_state(&doc->text, line)] = 1;
+    int kept = 1;
+    for (long i = 1; i < states->count; i++)
+        if (numbers[i]) {
+            states->states[kept] = states->states[i];
+            numbers[i] = kept++;
+        }
+    numbers[0] = 0;
+    text_renumber_states(&doc->text, numbers);
+    states->count = kept;
+    fill_table(states);
+}
+
+static bool make_room(Document *doc)
+{
+    LineStates *states = &doc->states;
+    if (states->count > 0)
+        drop_unused(doc);
+    bool is_nearly_full = states->count >= states->cap / 2 && states->cap <= MAX_STATES;
+    if (is_nearly_full)
+        grow(states);
+    return states->count < states->cap && states->count < MAX_STATES;
+}
+
+// Its number, or -1 when there is no room for another.
+static int number_of(Document *doc, const LineState *state)
+{
+    LineStates *states = &doc->states;
     static const LineState start;
     if (memcmp(state, &start, sizeof start) == 0)
         return 0;
-    if (states->count == states->cap && !grow(states))
+    if ((states->count == states->cap || states->count == MAX_STATES) && !make_room(doc))
         return -1;
     if (states->count == 0)
         states->states[states->count++] = start;
     unsigned short *place = place_of(states, state);
     if (*place == 0) {
-        if (states->count == MAX_STATES)
-            return -1;
         states->states[states->count] = *state;
         *place = states->count++;
     }
@@ -173,7 +208,7 @@ void highlight_work(Document *doc, long bytes)
         LineState state = *state_before(doc, line - 1);
         int len = copy_line(doc, line - 1);
         doc->language->highlight(&state, text, len, styles);
-        int number = number_of(&doc->states, &state);
+        int number = number_of(doc, &state);
         if (number < 0) {
             states_free(&doc->states);
             doc->states.failed = true;

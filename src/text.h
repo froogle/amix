@@ -66,6 +66,8 @@ void text_set_state(Text *t, long line, int state);
 long text_first_stale(Text *t);
 // Every state but the first line's is unknown again. That one is always 0.
 void text_forget_states(Text *t);
+// Each state becomes the one at its place in the list.
+void text_renumber_states(Text *t, const unsigned short *numbers);
 
 // Room for a coming change. After it says yes, text_replace can't fail.
 bool text_reserve(Text *t, long extra_bytes, long extra_lines);

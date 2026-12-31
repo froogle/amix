@@ -325,8 +325,6 @@ static void draw_line_number(Grid *grid, const View *view, long line, int y, lon
 static void draw_text(Grid *grid, const View *view)
 {
     const Text *t = &view->doc->text;
-    if (text_first_stale(&view->doc->text) <= last_line_shown(view))
-        highlight_work(view->doc, COLOURED_AT_ONCE);
     Layout layout = view_layout(view);
     Row row = row_at(t, layout, view->top);
     Marks marks = marks_from(view, row.start);
@@ -401,6 +399,10 @@ void render(Grid *grid)
     memset(is_look_known, 0, sizeof is_look_known);
     for (int y = 0; y < grid->height; y++)
         fill(grid, 0, y, grid->width, plain());
+    // For all of them first, as one may show the same text as another.
+    for (Split *split = first_split(); split; split = next_split(split))
+        if (text_first_stale(&split->view->doc->text) <= last_line_shown(split->view))
+            highlight_work(split->view->doc, COLOURED_AT_ONCE);
     for (Split *split = first_split(); split; split = next_split(split)) {
         const View *view = split->view;
         draw_text(grid, view);
