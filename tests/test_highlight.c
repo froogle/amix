@@ -260,6 +260,13 @@ static void python_unfinished(void)
         "ddd f(p,",
         "def g(b): pass",
         "ddd f(p(, gggg");
+    check_lines(language_python,
+        "x = f\"{a\"",
+        "v = \"\"{v",
+        "y: foo = 1", // could still belong to the { }
+        "v, \"\"\" \" \"",
+        "z = b",
+        "v = v");
 }
 
 static void python_very_long_line(void)
@@ -267,11 +274,11 @@ static void python_very_long_line(void)
     char code[2100];
     memset(code, 'x', sizeof code);
     memcpy(code, "a = ('", 6);
-    memcpy(code + 2080, "')\n'b'", 6);
-    open_text(code, 2086, &language_python);
+    memcpy(code + 2080, "')\nx: b", 7);
+    open_text(code, 2087, &language_python);
     finish_colours();
     check(highlight_line(&doc, 0) == NULL);
-    check(highlight_line(&doc, 1)[1] == SYN_STRING);
+    check(highlight_line(&doc, 1)[3] == SYN_TYPE); // not so inside a bracket
     close_text();
 }
 

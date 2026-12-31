@@ -121,6 +121,8 @@ static void a_theme(void)
         "comment = { underline = { style = 'curl' } }\n"
         "'ui.background' = { bg = 'plum' }\n"
         "'ui.text' = 'light-gray'\n"
+        "string = '232'\n"
+        "constant = '255'\n"
         "'ui.cursor' = {}\n"
         "'ui.cursor.insert' = { bg = 'red' }\n"
         "'ui.popup' = 'no such colour'\n" // amix doesn't have that
@@ -131,7 +133,8 @@ static void a_theme(void)
     check(fg(SYN_KEYWORD) == 0x8e4585 && fg(SYN_DIRECTIVE) == 0x8e4585);
     check(fg(SYN_REPEAT) == 0x112233 && bg(SYN_REPEAT) == 0xff0000 && theme.styles[SYN_REPEAT].mods == (BOLD | ITALIC));
     check(theme.styles[SYN_COMMENT].mods == UNDERLINED);
-    check(fg(SYN_STRING) == NO_COLOR);
+    check(fg(SYN_STRING) == 0x080808 && fg(SYN_CONSTANT) == 0xeeeeee);
+    check(fg(SYN_FUNCTION) == NO_COLOR);
     // A cursor always shows.
     check(theme.styles[UI_CURSOR].mods == REVERSED && theme.styles[UI_CURSOR_PRIMARY_INSERT].mods == REVERSED);
     check(bg(UI_CURSOR_INSERT) == 0xcd0000 && theme.styles[UI_CURSOR_INSERT].mods == 0);
@@ -234,6 +237,10 @@ static void settings_at_the_start(void)
     settings("theme = \"codecraft\"\n[editor]\nscrolloff = 5\n", "");
     check(bg(UI_TEXT) == 0x1a1411);
     settings("theme = \"nothing\"", "There is no theme \"nothing\"");
+    // Opening a file, which comes next, doesn't hide it.
+    char *names[] = {FOLDER "/config.toml"};
+    editor_open_files(names, 1);
+    check_text(buf_string(&ed.status), "There is no theme \"nothing\"");
     settings("theme = \"codecraft\"\n[editor\n", "config.toml, line 2: a ] is missing");
     check(bg(UI_TEXT) == 0x1a1411);
     settings("theme = \"nothing\"\n[editor\n", "There is no theme \"nothing\"; config.toml, line 2: a ] is missing");

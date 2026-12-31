@@ -57,7 +57,8 @@ void editor_open_files(char **names, int count)
         if (doc && ++opened == 1)
             show_document(doc);
     }
-    if (count > 0 && opened == count)
+    bool has_bad_news = ed.status.len > 0 && ed.status_is_error; // such as a mistake in config.toml
+    if (count > 0 && opened == count && !has_bad_news)
         show_status("Loaded %d file%s.", count, count == 1 ? "" : "s");
 }
 
