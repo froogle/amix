@@ -145,28 +145,31 @@ static void growing_without_memory(void)
 
 static const long workbench[] = {0xaaaaaa, 0x000000, 0xffffff, 0x6688bb, 0xee4444, 0x55dd55, 0x0044dd, 0xee9e00};
 
-static int shown_bg(const unsigned char *pens, StyleName name)
+static int shown_bg(const Pens *pens, StyleName name)
 {
     int color = theme.styles[name].bg ? theme.styles[name].bg : theme.styles[UI_TEXT].fg;
-    return pens[color];
+    return pens->pen[color];
 }
 
 static void few_pens_stay_readable(void)
 {
     theme_use_default();
     for (int count = 2; count <= 8; count *= 2) {
-        unsigned char pens[MAX_COLORS] = {0};
-        choose_pens(workbench, count, pens);
+        Pens pens = {0};
+        choose_pens(workbench, count, &pens);
         for (int fg = 1; fg <= theme.color_count; fg++) {
-            check(pens[fg] < count);
+            check(pens.pen[fg] < count);
             for (int bg = 1; bg <= theme.color_count; bg++)
-                check(text_pen(pens, fg, bg) != pens[bg] && text_pen(pens, fg, bg) < count);
+                check(text_pen(&pens, fg, bg) != pens.pen[bg] && text_pen(&pens, fg, bg) < count);
         }
-        int background = pens[theme.styles[UI_TEXT].bg], selected = shown_bg(pens, UI_SELECTION_PRIMARY);
+        // Selected text is black on Workbench's blue: grey can hardly be read there.
+        if (count == 4)
+            check(text_pen(&pens, theme.styles[UI_TEXT].fg, theme.styles[UI_SELECTION].bg) == 1);
+        int background = pens.pen[theme.styles[UI_TEXT].bg], selected = shown_bg(&pens, UI_SELECTION_PRIMARY);
         check(selected != background);
         for (StyleName cursor = UI_CURSOR; cursor <= UI_CURSOR_PRIMARY_INSERT; cursor++) {
-            check(shown_bg(pens, cursor) != background);
-            check(count == 2 || shown_bg(pens, cursor) != selected);
+            check(shown_bg(&pens, cursor) != background);
+            check(count == 2 || shown_bg(&pens, cursor) != selected);
         }
     }
 }
@@ -175,12 +178,12 @@ static void enough_pens_give_every_color(void)
 {
     theme_use_default();
     long screen_colors[256];
-    unsigned char pens[MAX_COLORS] = {0};
+    Pens pens = {0};
     for (int i = 0; i < 256; i++)
         screen_colors[i] = i < 100 ? 0x010101 * i : theme.colors[1 + (255 - i) % theme.color_count];
-    choose_pens(screen_colors, 256, pens);
+    choose_pens(screen_colors, 256, &pens);
     for (int i = 1; i <= theme.color_count; i++)
-        check(screen_colors[pens[i]] == theme.colors[i]);
+        check(screen_colors[pens.pen[i]] == theme.colors[i]);
 }
 
 void tests(void)

@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNS = ROOT / "build/amiga/run"
 ROMS = Path.home() / "data/emulators/bios"
 
+WORKBENCH = os.environ.get("AMIX_WORKBENCH", Path.home() / "data/emulators/Amiga/AmigaOS32/OS32ADF/Workbench3.2.adf")
+
 MACHINES = {
     "a1200-3.1": ("A1200", os.environ.get("AMIX_ROM_31", ROMS / "kick40068.A1200")),
     "a1200-3.2": ("A1200", os.environ.get("AMIX_ROM_32", Path.home() / "Documents/FS-UAE/Kickstarts/kicka1200.rom")),
@@ -42,7 +44,7 @@ wait $emulator
 """
 
 
-def run(machine, name, files, script, seconds=60, options=""):
+def run(machine, name, files, script, seconds=60, options="", workbench=False):
     """Boot with `files` ({name on the Amiga: file here}) on the hard drive,
     run the AmigaDOS script, and return the folder that was the hard drive.
     None when it didn't get to the end in time."""
@@ -57,11 +59,15 @@ def run(machine, name, files, script, seconds=60, options=""):
         shutil.copyfile(path, target)
     shutil.copyfile(rom, folder / "kick.rom")
     (folder / "blank.adf").write_bytes(bytes(880 * 1024))
+    if workbench:
+        # A copy, in the second drive, for what isn't in the ROM.
+        shutil.copyfile(WORKBENCH, folder / "workbench.adf")
+        options += " --floppy_drive_1=workbench.adf"
     lines = "FailAt 1000\nStack 65536\n" + script + "\necho >SYS:done.txt done\n"
     (drive / "S/startup-sequence").write_text(lines, "latin-1")
 
     env = {k: v for k, v in os.environ.items() if k != "WAYLAND_DISPLAY"}
-    env |= {"SDL_VIDEODRIVER": "x11", "SDL_AUDIODRIVER": "dummy"}
+    env |= {"SDL_VIDEODRIVER": "x11", "SDL_AUDIODRIVER": "dummy", "LP_NUM_THREADS": "1"}
     command = FS_UAE.format(model=model, options=options, tenths=seconds * 10)
     screen = ["xvfb-run", "-a", "-s", "-screen 0 1024x768x24"]
     subprocess.run([*screen, "bash", "-c", command], cwd=folder, env=env, timeout=seconds + 60, stderr=subprocess.DEVNULL)

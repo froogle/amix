@@ -1,0 +1,258 @@
+"""Use amix on emulated Amigas as a person would, and check what is on screen.
+
+drive.c explains the commands. The machines have only the memory they were
+sold with. Cases run side by side.
+"""
+
+import re
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+import emulator
+
+BUILD = emulator.ROOT / "build/amiga"
+SAMPLE = '#include <stdio.h>\n\nint main(void)\n{\n\tputs("hello");\n}\n'
+MANY_LINES = "".join(f"static int number_{i}(int value) {{ return value * {i} + 17; }} // line\n" for i in range(400))
+ALL = list(emulator.MACHINES)
+SLOW = ["a1200-3.1", "a600-3.1"]
+CLIPBOARD = "assign DEVS DF1:Devs\nassign CLIPS RAM:\n"
+
+
+class Output:
+    """What the driver wrote, one piece for each command that says something."""
+
+    def __init__(self, text):
+        self.text = text
+        self.screens = [[line[1:] for line in part.splitlines()[1:] if line.startswith("|")] for part in re.split(r"^(?=show |colors )", text, flags=re.M)[1:]]
+        self.sizes = [tuple(map(int, m)) for m in re.findall(r"^(?:show|colors) (\d+)x(\d+)", text, re.M)]
+        self.times = [int(t) for t in re.findall(r"^time (\d+)", text, re.M)]
+        self.states = re.findall(r"^state (.*)", text, re.M)
+
+
+CASES = []
+
+
+def case(commands, machines=ALL, **options):
+    def add(check):
+        CASES.extend((machine, check, commands, options) for machine in machines)
+        return check
+
+    return add
+
+
+@case("""start SYS:amix SYS:a.c
+show
+keys jjione<esc>
+show
+close
+show
+keys u
+close
+gone
+state
+start SYS:amix SYS:a.c
+keys %yp<C-w>v<C-w>suu
+close
+gone
+state""")
+def edit_and_quit(out):
+    first, typed, refused = out.screens
+    assert first[0] == "   1 #include <stdio.h>" and first[4] == '   5   puts("hello");', first
+    assert first[-1] == "Loaded 1 file.", first
+    assert first[-2].startswith(" NOR  a.c "), first
+    assert typed[2] == "   3 oneint main(void)" and "[+]" in typed[-2], typed
+    assert refused[-1] == "1 unsaved buffer remaining: a.c", refused
+    # Pens and memory are all given back.
+    assert out.states[0] == out.states[1] and "closed" in out.states[0], out.states
+
+
+@case("""altkey 8 [
+start SYS:amix SYS:a.c
+keys w<A-;>d
+show
+keys ix<A-s><A-f>e<A-8><esc>
+show
+keys gg<pagedown><end>
+show
+keys ggo<tab>a<ret>b<backspace>c<left><del><home>d<C-[>
+show""")
+def keys(out):
+    flipped, typed, _, special = out.screens
+    assert flipped[0] == "   1 #<stdio.h>", flipped
+    assert typed[0] == "   1 #x\xdf\xe9[]<stdio.h>", typed
+    assert "NOR" in special[-2] and special[1].endswith("a") and special[2].endswith("d"), special
+
+
+@case("""start SYS:amix SYS:a.c
+click 9 2
+keys d
+show
+drag 5 0 12 0
+keys d
+show
+click 5 1
+click 5 2 alt
+keys iX<esc>
+show""")
+def mouse(out):
+    clicked, dragged, two = out.screens
+    assert clicked[2] == "   3 int ain(void)" or clicked[2] == "   3 int main(void)"[:8] + "main(void)", clicked
+    assert dragged[0] == "   1  <stdio.h>", dragged
+    assert two[1] == "   2 X" and two[2].startswith("   3 X"), two
+    assert "2/2 sels" in two[-2] or "1/2 sels" in two[-2], two
+
+
+@case(CLIPBOARD + """start SYS:amix SYS:a.c
+keys jjwb y
+paste
+copy from another program
+keys  P
+show""", workbench=True)
+def clipboard(out):
+    assert re.search(r"^paste int", out.text, re.M), out.text
+    assert "from another program" in "\n".join(out.screens[0]), out.screens
+
+
+@case("""start SYS:amix SYS:a.c
+size 200 60
+keys jj
+show
+size 100 40
+size 640 200
+show
+keys <C-w>v
+size 160 60
+show""")
+def resizing(out):
+    small, big, _ = out.screens
+    assert out.sizes[0][0] < 20 and small[-2].startswith(" NOR"), small
+    assert big[2] == "   3 int main(void)" and len(big) > 15, big
+
+
+@case("""screen 640 256 1
+start SYS:amix SYS:a.c
+keys jjwv
+show
+colors
+picture 2-colours""", ["a1200-3.1"])
+def two_colours(out):
+    check_readable(out, 1)
+
+
+@case("""start SYS:amix SYS:a.c
+keys jjwvww
+show
+colors
+picture 4-colours""")
+def four_colours(out):
+    check_readable(out, 2)
+
+
+@case("""screen 640 256 8
+start SYS:amix SYS:a.c
+keys jjwvww
+show
+colors
+picture 256-colours""", ["a1200-3.1", "a1200-3.2"])
+def many_colours(out):
+    check_readable(out, 3)
+    # The theme's own colours are there, not the nearest of Workbench's four.
+    assert not set(out.screens[1][2]) & set("0123"), out.screens[1]
+
+
+def check_readable(out, different):
+    text, colors = out.screens
+    assert "no screen" not in out.text, out.text
+    assert text[2].startswith("   3 int main"), text
+    assert "?" not in "".join(text), text
+    assert len(set(colors[2])) >= different, colors
+
+
+@case("""start SYS:amix SYS:many.c
+keys 40j
+time 20 j
+time 1 """ + "j" * 50, SLOW)
+def speed(out):
+    slow = "a600" in out.machine
+    one, fifty = out.times
+    assert one <= (400 if slow else 150), out.times
+    assert fifty < one * 50 / 3, out.times
+
+
+@case("""start SYS:amix SYS:big.c SYS:a.c
+show
+keys gn
+show
+close
+gone
+state""", ["a600-3.1"])
+def file_too_big(out):
+    assert "Out of memory" in out.screens[0][-1], out.screens[0]
+    assert "closed" in out.states[0], out.states
+
+
+@case("""start SYS:amix SYS:many.c
+fill 12000
+keys %y
+show
+size 300 100
+size 640 200
+keys <esc>gg
+show""", SLOW)
+def memory_running_out(out):
+    assert "Out of memory" in out.screens[0][-1], out.screens[0]
+    assert out.screens[1][0].startswith("   1 static int"), out.screens[1]
+
+
+@case("""icon SYS:amix a.c
+show
+close
+gone
+state""")
+def started_by_an_icon(out):
+    assert out.screens[0][0] == "   1 #include <stdio.h>", out.screens
+    assert "closed" in out.states[0], out.states
+
+
+@case("""start SYS:amix SYS:none/a.c
+show
+keys ix<esc>
+show""")
+def bad_name(out):
+    assert out.screens[0][-1] != "" and "Loaded" not in out.screens[0][-1], out.screens[0]
+    assert out.screens[1][0] == "   1 x", out.screens[1]
+
+
+def run_case(job):
+    machine, check, commands, options = job
+    folder = BUILD / "window-tests"
+    folder.mkdir(exist_ok=True)
+    texts = {"cmds": commands + "\n", "a.c": SAMPLE, "many.c": MANY_LINES, "big.c": MANY_LINES * 25}
+    files = {"amix": BUILD / "amix", "drive": BUILD / "tests/drive"}
+    for name, text in texts.items():
+        if name == "big.c" and "big.c" not in commands:
+            continue
+        files[name] = folder / f"{check.__name__}-{machine}-{name}"
+        files[name].write_text(text, "latin-1")
+    drive = emulator.run(machine, check.__name__, files, "SYS:drive SYS:cmds >SYS:out.txt", seconds=40, **options)
+    if not drive:
+        return f"{machine} {check.__name__}: did not finish"
+    out = Output(emulator.output(drive, "out.txt"))
+    out.machine = machine
+    try:
+        check(out)
+    except (AssertionError, ValueError, IndexError) as problem:
+        return f"{machine} {check.__name__}: {type(problem).__name__}: {problem}"
+    return None
+
+
+def main():
+    wanted = sys.argv[1:]
+    jobs = [job for job in CASES if not wanted or job[1].__name__ in wanted]
+    with ThreadPoolExecutor(7) as pool:
+        problems = [p for p in pool.map(run_case, jobs) if p]
+    print("\n".join(problems + [f"window tests: {len(jobs)} runs, {len(problems)} failed"]))
+    sys.exit(bool(problems))
+
+
+main()

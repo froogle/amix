@@ -14,6 +14,9 @@
 //   copy <text> | paste               the clipboard
 //   state                             window, pens and free memory
 //   gone                              wait for the window to close
+//   altkey <raw code> <letter>         make Alt with that key type the letter
+//   icon <program> <file>             start it as Workbench does for a file's icon
+//   fill <bytes left>                 use up memory
 //   assign <name> <folder>            as the Assign command
 #include <devices/input.h>
 #include <devices/inputevent.h>
@@ -25,6 +28,7 @@
 #include <proto/graphics.h>
 #include <proto/intuition.h>
 #include <proto/keymap.h>
+#include <workbench/startup.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -107,10 +111,13 @@ static const struct {
     {KEY_BACKSPACE, 0x41, 0}, {KEY_DELETE, 0x46, 0}, {KEY_ESC, 0x45, 0}, {KEY_ENTER, 0x44, 0}, {KEY_TAB, 0x42, 0},
 };
 
+// Each press comes with the two before it, which is how accents find their letter.
 static void press_code(int code, int qualifier)
 {
-    send(IECLASS_RAWKEY, 0, code, qualifier, NULL);
-    send(IECLASS_RAWKEY, 0, code | IECODE_UP_PREFIX, qualifier, NULL);
+    static ULONG before;
+    send(IECLASS_RAWKEY, 0, code, qualifier, (APTR)before);
+    send(IECLASS_RAWKEY, 0, code | IECODE_UP_PREFIX, qualifier, (APTR)before);
+    before = (ULONG)code << 24 | (ULONG)(qualifier & 255) << 16 | before >> 16;
 }
 
 static void press_key(int key)
@@ -305,6 +312,7 @@ static long pens_in_use(void)
 static void open_screen(int width, int height, int depth)
 {
     static UWORD pens[] = {(UWORD)~0};
+    SetChipRev(SETCHIPREV_BEST); // SetPatch does this on a real system
     own_screen = OpenScreenTags(NULL, SA_Width, width, SA_Height, height, SA_Depth, depth, SA_DisplayID, HIRES_KEY,
         SA_PubName, (ULONG)"TEST", SA_Title, (ULONG)"Test", SA_Pens, (ULONG)pens, SA_SharePens, TRUE, TAG_DONE);
     if (!own_screen) {
@@ -339,6 +347,53 @@ static void start_amix(const char *command)
     for (int i = 0; window && i < 250 && IntuitionBase->ActiveWindow != window; i++)
         Delay(1);
     wait_until_resting();
+}
+
+// A keymap as many countries have: Alt is needed to type some symbols.
+static void type_with_alt(int code, int letter)
+{
+    struct KeyMap *map = AskKeyMapDefault();
+    static struct KeyMap changed;
+    static ULONG letters[64];
+    static UBYTE types[64];
+    memcpy(letters, map->km_LoKeyMap, sizeof letters);
+    memcpy(types, map->km_LoKeyMapTypes, sizeof types);
+    changed = *map;
+    changed.km_LoKeyMap = letters;
+    changed.km_LoKeyMapTypes = types;
+    // The four bytes are for Alt+Shift, Alt, Shift and the key alone.
+    letters[code] = (letters[code] & 0xff00ffffUL) | (ULONG)letter << 16;
+    SetKeyMapDefault(&changed);
+}
+
+static void start_by_icon(const char *program, const char *file)
+{
+    static struct WBStartup startup;
+    static struct WBArg args[2];
+    BPTR code = LoadSeg(program), folder = Lock("SYS:", SHARED_LOCK);
+    struct MsgPort *reply = CreateMsgPort();
+    struct Process *process = CreateNewProcTags(NP_Seglist, code, NP_FreeSeglist, FALSE, NP_Name, (ULONG)"amix", NP_StackSize, 4096, TAG_DONE);
+    args[0] = (struct WBArg){folder, (BYTE *)"amix"};
+    args[1] = (struct WBArg){folder, (BYTE *)file};
+    startup.sm_Message.mn_ReplyPort = reply;
+    startup.sm_Message.mn_Length = sizeof startup;
+    startup.sm_Process = &process->pr_MsgPort;
+    startup.sm_Segment = code;
+    startup.sm_NumArgs = 2;
+    startup.sm_ArgList = args;
+    PutMsg(&process->pr_MsgPort, &startup.sm_Message);
+    wait_for_window(true);
+    Delay(25);
+}
+
+// Given back when this program ends: it is all in one list.
+static struct Remember *used_up;
+
+static void use_up_memory(ULONG left)
+{
+    for (ULONG size = 65536; size >= 1024; size /= 2)
+        while (AvailMem(MEMF_ANY) > left + size && AllocRemember(&used_up, size, MEMF_ANY)) {
+        }
 }
 
 static void run(const char *command, const char *rest)
@@ -380,6 +435,12 @@ static void run(const char *command, const char *rest)
     } else if (strcmp(command, "gone") == 0) {
         wait_for_window(false);
         Delay(25);
+    } else if (strcmp(command, "altkey") == 0 && sscanf(rest, "%d %19s", &a, word) == 2) {
+        type_with_alt(a, word[0]);
+    } else if (strcmp(command, "icon") == 0 && sscanf(rest, "%19s %199s", word, path) == 2) {
+        start_by_icon(word, path);
+    } else if (strcmp(command, "fill") == 0) {
+        use_up_memory(atol(rest));
     } else if (strcmp(command, "assign") == 0 && sscanf(rest, "%19s %199s", word, path) == 2) {
         AssignLock(word, Lock(path, SHARED_LOCK));
     } else {
@@ -408,6 +469,7 @@ int main(int argc, char **argv)
         fflush(stdout);
     }
     fclose(commands);
+    FreeRemember(&used_up, TRUE);
     if (own_screen) {
         SetDefaultPubScreen(NULL);
         CloseScreen(own_screen);

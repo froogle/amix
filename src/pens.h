@@ -6,10 +6,15 @@
 
 #include "theme.h"
 
+typedef struct {
+    unsigned char pen[MAX_COLORS]; // for each of theme.colors
+    long looks[MAX_COLORS];        // the colour that pen really has
+} Pens;
+
 // `screen` holds the colour of each of the screen's pens, as 0xRRGGBB.
-// pens[i] becomes the pen for theme.colors[i].
-void choose_pens(const long *screen, int count, unsigned char pens[MAX_COLORS]);
-// The pen for text of colour `fg` on `bg`: never the same as the background's.
-int text_pen(const unsigned char pens[MAX_COLORS], int fg, int bg);
+void choose_pens(const long *screen, int count, Pens *pens);
+// The pen for text of colour `fg` on `bg`. Another one than usual when the
+// two pens are too much alike to read.
+int text_pen(const Pens *pens, int fg, int bg);
 
 #endif

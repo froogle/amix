@@ -21,7 +21,7 @@ static Grid shown, next;
 
 // ---- Pens
 
-static unsigned char pens[MAX_COLORS];
+static Pens pens;
 static LONG shared[MAX_COLORS]; // pens to give back; -1 for none
 static int shared_count;
 
@@ -59,7 +59,7 @@ void window_use_theme(void)
     GetRGB32(map, 0, count, table);
     for (int i = 0; i < count; i++)
         colors[i] = (table[i * 3] >> 24) << 16 | (table[i * 3 + 1] >> 24) << 8 | table[i * 3 + 2] >> 24;
-    choose_pens(colors, count, pens);
+    choose_pens(colors, count, &pens);
 }
 
 // ---- Drawing
@@ -77,7 +77,7 @@ static int top_of(int y)
 static void scroll(Area area, int rows)
 {
     int right = left_of(area.x + area.width) - 1, bottom = top_of(area.y + area.height) - 1;
-    SetBPen(window->RPort, pens[theme.styles[UI_TEXT].bg]);
+    SetBPen(window->RPort, pens.pen[theme.styles[UI_TEXT].bg]);
     ScrollRaster(window->RPort, 0, rows * font->tf_YSize, left_of(area.x), top_of(area.y), right, bottom);
 }
 
@@ -87,14 +87,14 @@ static void text(int x, int y, const char *text, int len, Cell style)
     // Italics are left upright: at eight pixels wide they can't be read.
     ULONG lettering = (style.mods & BOLD ? FSF_BOLD : 0) | (style.mods & UNDERLINED ? FSF_UNDERLINED : 0);
     SetSoftStyle(rp, lettering, FSF_BOLD | FSF_UNDERLINED);
-    SetABPenDrMd(rp, text_pen(pens, style.fg, style.bg), pens[style.bg], JAM2);
+    SetABPenDrMd(rp, text_pen(&pens, style.fg, style.bg), pens.pen[style.bg], JAM2);
     Move(rp, left_of(x), top_of(y) + font->tf_Baseline);
     Text(rp, text, len);
 }
 
 static void blank(int x, int y, int len, Cell style)
 {
-    SetAPen(window->RPort, pens[style.bg]);
+    SetAPen(window->RPort, pens.pen[style.bg]);
     RectFill(window->RPort, left_of(x), top_of(y), left_of(x + len) - 1, top_of(y + 1) - 1);
 }
 
@@ -140,7 +140,7 @@ void window_resized(void)
         height = smaller(height, old_height);
         resize_grids(width, height);
     }
-    SetAPen(window->RPort, pens[theme.styles[UI_TEXT].bg]);
+    SetAPen(window->RPort, pens.pen[theme.styles[UI_TEXT].bg]);
     int right = window->Width - window->BorderRight - 1, bottom = window->Height - window->BorderBottom - 1;
     if (right >= window->BorderLeft && bottom >= window->BorderTop)
         RectFill(window->RPort, window->BorderLeft, window->BorderTop, right, bottom);

@@ -41,8 +41,9 @@ static int nearest(const long *screen, int count, long color, const Taken *taken
     return best;
 }
 
-void choose_pens(const long *screen, int count, unsigned char pens[MAX_COLORS])
+void choose_pens(const long *screen, int count, Pens *result)
 {
+    unsigned char *pens = result->pen;
     Taken taken = {.count = 0};
     for (int i = 1; i <= theme.color_count; i++)
         pens[i] = nearest(screen, count, theme.colors[i], &taken);
@@ -67,12 +68,29 @@ void choose_pens(const long *screen, int count, unsigned char pens[MAX_COLORS])
         int pen = nearest(screen, count, theme.colors[color], &taken);
         pens[color] = pen >= 0 ? pen : pens[text];
     }
+    for (int i = 1; i <= theme.color_count; i++)
+        result->looks[i] = screen[pens[i]];
 }
 
-int text_pen(const unsigned char pens[MAX_COLORS], int fg, int bg)
+static int brightness(long color)
+{
+    return ((color >> 16 & 255) * 2 + (color >> 8 & 255) * 5 + (color & 255)) >> 3;
+}
+
+static int contrast(long a, long b)
+{
+    int difference = brightness(a) - brightness(b);
+    return difference < 0 ? -difference : difference;
+}
+
+int text_pen(const Pens *pens, int fg, int bg)
 {
     int background = theme.styles[UI_TEXT].bg, text = theme.styles[UI_TEXT].fg;
-    if (pens[fg] != pens[bg])
-        return pens[fg];
-    return pens[bg] == pens[text] ? pens[background] : pens[text];
+    long behind = pens->looks[bg];
+    bool same = pens->pen[fg] == pens->pen[bg];
+    bool faded = contrast(pens->looks[fg], behind) * 2 < contrast(theme.colors[fg], theme.colors[bg]);
+    if (!same && !faded)
+        return pens->pen[fg];
+    bool text_is_clearer = contrast(pens->looks[text], behind) > contrast(pens->looks[background], behind);
+    return pens->pen[text_is_clearer ? text : background];
 }
