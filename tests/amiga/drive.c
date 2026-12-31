@@ -5,6 +5,7 @@
 //   screen <width> <height> <depth>   a public screen for amix to open on
 //   start <command line>              run it and wait for its window
 //   keys <keys, as Helix writes them> all at once, then wait until amix rests
+//   press <keys>                      the same, without waiting
 //   time <n> <keys>                   the same n times, and say how long each took
 //   busy <keys>                       those, then j without waiting, and say how long until amix takes it
 //   wait <n>                          fiftieths of a second
@@ -125,7 +126,7 @@ static void press_code(int code, int qualifier)
 
 static void press_key(int key)
 {
-    int extra = (key & KEY_CTRL ? IEQUALIFIER_CONTROL : 0) | (key & KEY_ALT ? IEQUALIFIER_LALT : 0);
+    int extra = (key & KEY_CTRL ? IEQUALIFIER_CONTROL : 0) | (key & KEY_ALT ? IEQUALIFIER_LALT : 0) | (key & KEY_SHIFT ? IEQUALIFIER_LSHIFT : 0);
     int base = key & 0xfff;
     for (unsigned i = 0; i < sizeof special / sizeof *special; i++)
         if (special[i].key == base) {
@@ -436,10 +437,14 @@ static void run(const char *command, const char *rest)
         press_at_once(rest);
     } else if (strcmp(command, "time") == 0) {
         time_keys(atoi(rest), strchr(rest, ' ') + 1);
+    } else if (strcmp(command, "press") == 0) {
+        press_at_once(rest);
+        return;
     } else if (strcmp(command, "busy") == 0) {
         time_while_busy(rest);
     } else if (strcmp(command, "wait") == 0) {
         Delay(atoi(rest));
+        return;
     } else if (strcmp(command, "click") == 0 && sscanf(rest, "%d %d %19s", &a, &b, word) >= 2) {
         click(a, b, word[0] ? IEQUALIFIER_LALT : 0);
     } else if (strcmp(command, "drag") == 0 && sscanf(rest, "%d %d %d %d", &a, &b, &c, &d) == 4) {
@@ -455,6 +460,7 @@ static void run(const char *command, const char *rest)
         Delay(10);
     } else if (strcmp(command, "show") == 0 || strcmp(command, "colors") == 0) {
         read_screen(command[0] == 'c');
+        return;
     } else if (strcmp(command, "picture") == 0) {
         take_picture(rest);
     } else if (strcmp(command, "copy") == 0) {

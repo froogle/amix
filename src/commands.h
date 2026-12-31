@@ -177,6 +177,13 @@ void goto_previous_entry(void);
 void add_line_above(void);
 void add_line_below(void);
 
+// ---- commands_shell.c
+void pipe_selections(void);
+void pipe_selections_to(void);
+void insert_command_output(void);
+void append_command_output(void);
+void keep_with_command(void);
+
 // ---- commands_window.c
 void split_below(void);
 void split_right(void);

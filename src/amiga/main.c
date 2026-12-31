@@ -138,6 +138,7 @@ static int edit(char **names, int count)
     }
     // No questions about ENVARC: when that isn't there.
     process->pr_WindowPtr = (APTR)-1;
+    editor_draw_now = window_draw;
     bool started = editor_init(window_columns(), window_rows());
     if (started)
         settings_load();
@@ -154,6 +155,7 @@ static int edit(char **names, int count)
     platform_restore_folder();
     process->pr_WindowPtr = old_window;
     window_close();
+    platform_wait_for_commands();
     return result;
 }
 

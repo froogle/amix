@@ -178,16 +178,33 @@ void window_want_ticks(bool wanted)
 
 #define ESCAPE_CODE 0x45 // of the key itself, whatever the keymap
 
-bool platform_escape_is_waiting(void)
+static struct IntuiMessage *find_escape(void)
 {
-    bool found = false;
+    struct IntuiMessage *found = NULL;
     Forbid();
     for (struct Node *node = window->UserPort->mp_MsgList.lh_Head; node->ln_Succ && !found; node = node->ln_Succ) {
-        const struct IntuiMessage *message = (const struct IntuiMessage *)node;
-        found = message->Class == IDCMP_RAWKEY && message->Code == ESCAPE_CODE;
+        struct IntuiMessage *message = (struct IntuiMessage *)node;
+        if (message->Class == IDCMP_RAWKEY && message->Code == ESCAPE_CODE)
+            found = message;
     }
     Permit();
     return found;
+}
+
+bool platform_escape_is_waiting(void)
+{
+    return find_escape() != NULL;
+}
+
+void platform_drop_escape(void)
+{
+    Forbid();
+    struct IntuiMessage *message = find_escape();
+    if (message)
+        Remove((struct Node *)message);
+    Permit();
+    if (message)
+        ReplyMsg((struct Message *)message);
 }
 
 struct Window *window_get(void)

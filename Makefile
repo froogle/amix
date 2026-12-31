@@ -57,13 +57,17 @@ build/host/harness.o build/host/typing.o build/host/failing.o: build/host/%.o: t
 	@mkdir -p $(@D)
 	$(CC_HOST) $(HOST_FLAGS) -c -o $@ $<
 
+build/host/test_shell: | build/host/helper
+build/host/helper: tests/helper.c
+	$(CC_HOST) $(WARN) -o $@ $<
+
 build/host/test_%: tests/test_%.c $(HOST_OBJ)
 	$(CC_HOST) $(HOST_FLAGS) -o $@ $^
 
 # ---- The Amiga
 
 AMIGA_CORE = $(CORE:src/%.c=build/amiga/%.o)
-AMIGA_TEST_OBJ = $(AMIGA_CORE) $(addprefix build/amiga/tests/,harness.o typing.o failing.o amiga/disk_amiga.o platform_amiga.o clipboard_amiga.o)
+AMIGA_TEST_OBJ = $(AMIGA_CORE) $(addprefix build/amiga/tests/,harness.o typing.o failing.o amiga/disk_amiga.o platform_amiga.o clipboard_amiga.o shell_amiga.o)
 AMIGA_TESTS = $(TESTS:tests/%.c=build/amiga/tests/%) build/amiga/tests/test_disks
 
 build/amiga/%.o: src/%.c $(HEADERS)
@@ -77,7 +81,7 @@ build/amiga/amiga/%.o: src/amiga/%.c $(HEADERS) $(wildcard src/amiga/*.h)
 build/amiga/amix: $(AMIGA_CORE) $(patsubst src/amiga/%.c,build/amiga/amiga/%.o,$(wildcard src/amiga/*.c))
 	$(CC_AMIGA) $(AMIGA_FLAGS) -s -o $@ $^
 
-build/amiga/tests/platform_amiga.o build/amiga/tests/clipboard_amiga.o: build/amiga/tests/%.o: src/amiga/%.c $(HEADERS)
+build/amiga/tests/platform_amiga.o build/amiga/tests/clipboard_amiga.o build/amiga/tests/shell_amiga.o: build/amiga/tests/%.o: src/amiga/%.c $(HEADERS)
 	@mkdir -p $(@D)
 	$(CC_AMIGA) $(AMIGA_FLAGS) -include tests/failing_names.h -c -o $@ $<
 
@@ -91,6 +95,9 @@ build/amiga/tests/test_%: build/amiga/tests/test_%.o $(AMIGA_TEST_OBJ)
 build/amiga/tests/test_disks: build/amiga/tests/amiga/test_disks.o $(AMIGA_TEST_OBJ)
 	$(CC_AMIGA) $(AMIGA_FLAGS) -o $@ $^
 
+build/amiga/tests/helper: tests/helper.c
+	$(CC_AMIGA) $(AMIGA_FLAGS) -s -o $@ $^
+
 build/amiga/tests/prepare: tests/amiga/prepare.c
 	$(CC_AMIGA) $(AMIGA_FLAGS) -o $@ $^
 
@@ -98,10 +105,10 @@ build/amiga/tests/drive: build/amiga/tests/amiga/drive.o build/amiga/key.o build
 	$(CC_AMIGA) $(AMIGA_FLAGS) -o $@ $^
 
 # The same tests again, on emulated Amigas.
-amiga-tests: $(AMIGA_TESTS) build/amiga/tests/prepare
+amiga-tests: $(AMIGA_TESTS) build/amiga/tests/prepare build/amiga/tests/helper
 	python3 tests/amiga/run_tests.py $(AMIGA_TESTS)
 
-window-tests: build/amiga/amix build/amiga/tests/drive
+window-tests: build/amiga/amix build/amiga/tests/drive build/amiga/tests/helper
 	python3 tests/amiga/test_window.py
 
 # Not part of check: needs Helix itself on this machine.

@@ -41,6 +41,11 @@ void disk_empty_folder(const char *path)
     }
 }
 
+const char *disk_helper(void)
+{
+    return "SYS:helper";
+}
+
 int disk_count_files(const char *path)
 {
     return look_in(path, NULL);

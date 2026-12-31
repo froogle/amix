@@ -8,6 +8,7 @@
 #include "commands.h"
 #include "completion.h"
 #include "files.h"
+#include "output.h"
 #include "prompt.h"
 #include "registers.h"
 #include "settings.h"
@@ -40,6 +41,7 @@ void editor_resize(int width, int height)
 void editor_free(void)
 {
     prompt_cancel();
+    output_close();
     buf_free(&prompt.line);
     splits_free();
     while (ed.documents)
@@ -338,6 +340,21 @@ bool editor_takes_alt(int letter)
     return ed.mode != MODE_INSERT || letter == 'd';
 }
 
+// Esc closes the box with a command's output, and these two scroll it.
+static bool is_for_output(int key)
+{
+    bool is_waiting = ed.mode == MODE_INSERT || prompt.is_open || ed.on_key || ed.menu;
+    return output_is_open() && !is_waiting && (key == KEY_ESC || key == CTRL('d') || key == CTRL('u'));
+}
+
+static void output_key(int key)
+{
+    if (key == KEY_ESC)
+        output_close();
+    else
+        output_scroll(key == CTRL('d') ? 5 : -5);
+}
+
 void editor_key(int key)
 {
     buf_clear(&ed.status);
@@ -359,6 +376,8 @@ void editor_key(int key)
             on_escape();
         if (on_key != use_register || key == KEY_ESC)
             end_command();
+    } else if (is_for_output(key)) {
+        output_key(key);
     } else if (prompt.is_open) {
         prompt_key(key);
     } else if (ed.mode == MODE_INSERT) {

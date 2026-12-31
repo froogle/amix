@@ -7,6 +7,8 @@
 // Make the folder if it isn't there, and delete the files in it.
 void disk_empty_folder(const char *path);
 int disk_count_files(const char *path);
+// The command that helper.c makes, by its whole name.
+const char *disk_helper(void);
 // Another name for the file `path`. False when this disk has no links.
 bool disk_link(const char *path, const char *link);
 // The folder that holds this one, to put between two parts of a name.

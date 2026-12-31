@@ -9,6 +9,7 @@
 #include "editor.h"
 #include "hints.h"
 #include "labels.h"
+#include "output.h"
 #include "prompt.h"
 #include "splits.h"
 #include "theme.h"
@@ -494,6 +495,41 @@ static void draw_hints(Grid *grid)
     put_text(grid, left + 1, top, right, hints.title, styled(UI_HINTS));
 }
 
+// ---- What a command said
+
+// Above the status line, and at most half as high as the window. The first
+// line may be scrolled off.
+static void draw_output(Grid *grid)
+{
+    if (!output_is_open())
+        return;
+    long rows = output.count - output.first, most = grid->height / 2;
+    bool is_whole = output.count <= most;
+    if (rows > most)
+        rows = most;
+    int bottom = grid->height - 3, top = bottom - rows - 1, right = output.width + 3;
+    if (right < 20)
+        right = 20; // for the numbers at the top
+    if (right >= grid->width)
+        right = grid->width - 1;
+    if (top < 0)
+        return;
+    draw_box(grid, 0, top, right, bottom);
+    const char *text = output.text.data + output.at, *end = output.text.data + output.text.len;
+    for (int row = 0; row < rows; row++) {
+        int x = 2;
+        for (; text < end && *text != '\n'; text++)
+            if (x < right - 1)
+                put(grid, x++, top + 1 + row, (unsigned char)*text, box_text_style());
+        text++;
+    }
+    if (!is_whole) {
+        char lines[40];
+        snprintf(lines, sizeof lines, "%ld-%ld of %ld", output.first + 1, output.first + rows, output.count);
+        put_text(grid, 1, top, right, lines, styled(UI_HINTS));
+    }
+}
+
 // ---- What Tab offers
 
 #define MOST_CHOICE_ROWS 10
@@ -591,6 +627,7 @@ void render(Grid *grid)
         for (int y = view->y; y <= view->y + view->height; y++)
             put(grid, view->x + view->width, y, '|', styled(UI_WINDOW));
     }
+    draw_output(grid);
     draw_hints(grid);
     draw_completion(grid);
     // Last, so that a window too small for everything still shows messages.

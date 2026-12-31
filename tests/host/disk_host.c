@@ -1,7 +1,9 @@
 #include "../disk.h"
 
 #include <dirent.h>
+#include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -19,6 +21,14 @@ void disk_empty_folder(const char *path)
             remove(name);
     }
     closedir(dir);
+}
+
+const char *disk_helper(void)
+{
+    static char name[PATH_MAX];
+    if (!name[0] && !realpath("build/host/helper", name))
+        return "no-helper";
+    return name;
 }
 
 int disk_count_files(const char *path)

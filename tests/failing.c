@@ -50,6 +50,11 @@ bool platform_escape_is_waiting(void)
     return platform_escape_waits;
 }
 
+void platform_drop_escape(void)
+{
+    platform_escape_waits = false;
+}
+
 const char *platform_settings_folder(void)
 {
     return platform_settings_are_in;

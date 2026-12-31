@@ -21,7 +21,7 @@ def run_on(job):
     machine, program, disk = job
     test = program.name
     uses_clipboard = test == "test_mouse"
-    files = {test: program, "prepare": program.parent / "prepare", "build/empty": "/dev/null"}
+    files = {test: program, "prepare": program.parent / "prepare", "helper": program.parent / "helper", "build/empty": "/dev/null"}
     script = (CLIPBOARD if uses_clipboard else "") + DISKS[disk] + f"cd {disk}\nSYS:{test} >SYS:said.txt\n"
     name = f"{test}-{disk[:-1]}"
     # Some tests hold files of 600 KB, more than a plain machine has room for.
@@ -32,7 +32,7 @@ def run_on(job):
     if not drive:
         return False, f"{machine} {name}: did not finish\n"
     said = emulator.output(drive, "said.txt")
-    return said.rstrip().endswith(" 0 failed"), f"{machine} {name}: {said}"
+    return " checks, 0 failed" in said, f"{machine} {name}: {said}"
 
 
 def main():

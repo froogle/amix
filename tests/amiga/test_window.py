@@ -321,6 +321,8 @@ keys <ret>
 show
 time 1 :<tab>
 time 1 <tab>
+keys <S-tab>
+show
 keys <esc>:q<ret>
 gone
 state
@@ -330,12 +332,47 @@ gone
 state""", SLOW)
 def completing(out):
     slow = "a600" in out.machine
-    missing, files, opened = out.screens
+    missing, files, opened, back = out.screens
     assert missing[-1].rstrip() == ":o nosuch:x" and "Open a file from disk" in "".join(missing), missing
     assert files[-2].rstrip() == "many.c", files
     assert opened[0].startswith("   1 static int number_0"), opened
+    assert back[-1].rstrip() == ":quit", back
     chosen, listed, next_one = out.times
     assert listed <= (1200 if slow else 500) and max(chosen, next_one) <= (400 if slow else 150), out.times
+    assert out.states[0] == out.states[1], out.states
+
+
+@case("""start SYS:amix SYS:a.c
+keys x|SYS:helper upper<ret>
+show
+press :sh SYS:helper loop<ret>
+wait 50
+show
+keys <esc>
+show
+keys <esc>:sh SYS:helper fail<ret>
+picture output
+show
+press <esc>:sh SYS:helper stubborn<ret>
+wait 25
+keys <esc>
+show
+keys :q!<ret>
+gone
+wait 250
+state
+start SYS:amix SYS:a.c
+keys x|SYS:helper upper<ret>:q!<ret>
+gone
+state""")
+def shell_commands(out):
+    piped, running, stopped, failed, left = out.screens
+    assert piped[0] == "   1 #INCLUDE <STDIO.H>", piped
+    assert running[-1].startswith("Running SYS:helper loop (Esc"), running
+    assert stopped[-1] == "Shell command: stopped" and "| waiting" in "".join(stopped), stopped
+    assert failed[-1] == "Shell command failed: status 20" and "line 3: a mistake" in "".join(failed), failed
+    assert left[-1].startswith("Shell command: it doesn't stop"), left
+    # What it left behind ended before amix did, and nothing of it stays.
     assert out.states[0] == out.states[1], out.states
 
 
@@ -411,7 +448,7 @@ def run_case(job):
     folder = BUILD / "window-tests"
     folder.mkdir(exist_ok=True)
     texts = {"cmds": commands + "\n", "a.c": SAMPLE, "many.c": MANY_LINES, "code.c": CODE, "code.py": PYTHON, "envarc/amix/config.toml": 'theme = "amix-light"\n', "big.c": MANY_LINES * 25}
-    files = {"amix": BUILD / "amix", "drive": BUILD / "tests/drive"}
+    files = {"amix": BUILD / "amix", "drive": BUILD / "tests/drive", "helper": BUILD / "tests/helper"}
     for name, text in texts.items():
         if name == "big.c" and "big.c" not in commands:
             continue

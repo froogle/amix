@@ -7,6 +7,8 @@
 #include <proto/utility.h>
 #include <string.h>
 
+#include "platform_amiga.h"
+
 #define MAX_NAME 512
 
 static char problem[100];
@@ -16,7 +18,13 @@ const char *platform_problem(void)
     return problem;
 }
 
-static bool failed_with(LONG error)
+bool failed_because(const char *why)
+{
+    strcpy(problem, why);
+    return false;
+}
+
+bool failed_with(LONG error)
 {
     if (error == ERROR_BUFFER_OVERFLOW || error == ERROR_LINE_TOO_LONG)
         strcpy(problem, "the name is too long");

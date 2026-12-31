@@ -20,6 +20,9 @@ void editor_resize(int width, int height);
 // Show the first of these files and have the others ready.
 void editor_open_files(char **names, int count);
 
+// Draws the window at once, before something that takes long. NULL for none.
+extern void (*editor_draw_now)(void);
+
 void editor_key(int key);
 // True when Alt with this letter is a command just now. Otherwise it may type
 // whatever the user's keymap has there.

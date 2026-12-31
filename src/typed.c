@@ -9,7 +9,7 @@
 #include "completion.h"
 #include "prompt.h"
 
-const TypedCommand *const command_lists[] = {file_commands, text_commands, NULL};
+const TypedCommand *const command_lists[] = {file_commands, text_commands, shell_commands, NULL};
 
 bool has_alias(const TypedCommand *command, const char *name, long len)
 {
@@ -30,7 +30,7 @@ static bool is_called(const TypedCommand *command, const char *name, long len)
 
 const TypedCommand *find_typed_command(const char *name, long len)
 {
-    bool force = len > 0 && name[len - 1] == '!';
+    bool force = len > 1 && name[len - 1] == '!';
     for (int i = 0; command_lists[i]; i++)
         for (const TypedCommand *command = command_lists[i]; command->name; command++)
             if ((!force || command->force_help) && is_called(command, name, force ? len - 1 : len))

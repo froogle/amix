@@ -3,11 +3,14 @@
 
 #include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static char problem[200];
@@ -199,6 +202,60 @@ bool platform_copy_details(const char *from, const char *to)
 {
     struct stat st;
     return worked(stat(from, &st) == 0 && chmod(to, st.st_mode) == 0);
+}
+
+// ---- Commands
+
+#define MOST_OUTPUT 200000
+
+static void start_shell(const char *command, FILE *input, FILE *output)
+{
+    setpgid(0, 0);
+    dup2(fileno(input), 0);
+    dup2(fileno(output), 1);
+    dup2(fileno(output), 2);
+    execl("/bin/sh", "sh", "-c", command, NULL);
+    _exit(127);
+}
+
+// As the Amiga's, but what doesn't stop is killed, as no test needs it to go on.
+bool platform_run(const char *command, const char *input, long len, RunResult *result)
+{
+    FILE *in = tmpfile(), *out = tmpfile();
+    const char *why = NULL;
+    int status = 0;
+    struct stat said;
+    fwrite(input ? input : "", 1, len, in);
+    rewind(in);
+    pid_t child = fork();
+    if (child == 0)
+        start_shell(command, in, out);
+    for (int left = 100; waitpid(child, &status, WNOHANG) == 0; usleep(why ? 20000 : 5000)) {
+        if (!why && platform_escape_is_waiting()) {
+            platform_drop_escape();
+            why = "stopped";
+        } else if (!why && fstat(fileno(out), &said) == 0 && said.st_size > MOST_OUTPUT)
+            why = "stopped, as it said more than amix can take";
+        if (why)
+            kill(-child, --left > 0 ? SIGINT : SIGKILL);
+        if (left == 0)
+            why = "it doesn't stop, and goes on by itself";
+    }
+    char chunk[512];
+    rewind(out);
+    for (long got; (got = fread(chunk, 1, sizeof chunk, out)) > 0 && result->output.len < MOST_OUTPUT;)
+        buf_add(&result->output, chunk, got);
+    fclose(in);
+    fclose(out);
+    result->status = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+    result->failed = result->status != 0;
+    if (why)
+        return failed(why);
+    return !result->output.failed || failed("Out of memory");
+}
+
+void platform_wait_for_commands(void)
+{
 }
 
 // ---- The clipboard, where a test can put text as another program would

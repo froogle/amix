@@ -3,6 +3,7 @@
 #include <time.h>
 
 #include "buffers.h"
+#include "output.h"
 #include "render.h"
 #include "splits.h"
 #include "theme.h"
@@ -502,7 +503,7 @@ static void what_tab_offers(void)
     for (int i = 0; i < TICKS_BEFORE_HINTS; i++)
         editor_tick();
     check_screen_row(11, "");
-    check_screen_row(12, "set-language  set-option");
+    check_screen_row(12, "set-language   set-option     insert-output");
     check_screen_row(13, ":set-");
     press("<tab>");
     // What it does, in as many rows as that takes.
@@ -511,10 +512,10 @@ static void what_tab_offers(void)
     check_screen_row(9, "| current language if no value specified).  |");
     check_screen_row(10, "| Aliases: lang                             |");
     check_screen_row(11, "+-------------------------------------------+");
-    check_screen_row(12, "set-language  set-option");
-    check(style_at(0, 12).bg != style_at(14, 12).bg && style_at(0, 12).fg == style_at(14, 12).bg);
+    check_screen_row(12, "set-language   set-option     insert-output");
+    check(style_at(0, 12).bg != style_at(15, 12).bg && style_at(0, 12).fg == style_at(15, 12).bg);
     press("<tab>");
-    check(style_at(0, 12).bg != style_at(14, 12).bg && style_at(14, 12).fg == style_at(0, 12).bg);
+    check(style_at(0, 12).bg != style_at(15, 12).bg && style_at(15, 12).fg == style_at(0, 12).bg);
     press("<esc>");
     check_screen_row(12, " NOR  [scratch]                   1 sel  1:1");
     stop();
@@ -537,6 +538,36 @@ static void what_tab_offers(void)
             press("<C-u>");
             while (editor_wants_ticks())
                 editor_tick();
+            render(&grid);
+            stop();
+        }
+}
+
+static void what_a_command_said(void)
+{
+    start("one\n", 45, 12);
+    output_show("first\n\tsecond\n", 14);
+    check_screen_row(5, "");
+    check_screen_row(6, "+-------------------+");
+    check_screen_row(7, "| first             |");
+    check_screen_row(8, "|         second    |");
+    check_screen_row(9, "+-------------------+");
+    check_screen_row(10, " NOR  [scratch]                   1 sel  1:1");
+    // Half of the window at most, and it says which lines those are.
+    output_show("a\nb\nc\nd\ne\nf\ng\nh\ni\n", 18);
+    check_screen_row(2, "+1-6 of 9-----------+");
+    check_screen_row(3, "| a                 |");
+    press("<C-d>");
+    check_screen_row(4, "+6-9 of 9-----------+");
+    check_screen_row(5, "| f                 |");
+    check_screen_row(8, "| i                 |");
+    press("<esc>");
+    check_screen_row(4, "");
+    stop();
+    for (int width = 1; width < 50; width += 3)
+        for (int height = 2; height < 20; height++) {
+            start("one\n", width, height);
+            output_show("a long line of text that goes on\nb\nc\nd\ne\nf\n", 43);
             render(&grid);
             stop();
         }
@@ -588,5 +619,6 @@ void tests(void)
     underlines_that_stop();
     which_keys_can_follow();
     what_tab_offers();
+    what_a_command_said();
     labels_on_words();
 }

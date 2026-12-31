@@ -67,7 +67,21 @@ bool platform_delete(const char *path);
 // Give `to` the protection bits and comment of `from`.
 bool platform_copy_details(const char *from, const char *to);
 
+typedef struct {
+    int status;  // what it ended with; 0 when all went well
+    bool failed; // by the customs of this machine
+    Buf output;  // for the caller to free, whatever is returned
+} RunResult;
+
+// Run a command line with the machine's shell, which reads `input`. Esc stops
+// it. False when it was stopped or couldn't start.
+bool platform_run(const char *command, const char *input, long len, RunResult *result);
+// One that couldn't be stopped goes on by itself. Wait for that, before the end.
+void platform_wait_for_commands(void);
+
 // Whether Esc was pressed and is waiting to be read. Long work stops then.
 bool platform_escape_is_waiting(void);
+// It did its work: nobody will read it.
+void platform_drop_escape(void);
 
 #endif

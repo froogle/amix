@@ -18,8 +18,8 @@ typedef struct {
     WordKind words;
 } TypedCommand;
 
-// One of the lists in typed_files.c and typed_text.c. Its last has no name.
-extern const TypedCommand file_commands[], text_commands[];
+// One of the lists in typed_files.c, typed_text.c and commands_shell.c. Its last has no name.
+extern const TypedCommand file_commands[], text_commands[], shell_commands[];
 // Those lists, and then NULL.
 extern const TypedCommand *const command_lists[];
 
