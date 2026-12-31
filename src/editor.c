@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "commands.h"
+#include "registers.h"
 
 #define MAX_COUNT 100000
 
@@ -19,6 +20,9 @@ void editor_init(void)
 void editor_free(void)
 {
     buf_free(&ed.status);
+    buf_free(&ed.insert_keys);
+    buf_free(&ed.macro_keys);
+    registers_free();
 }
 
 static void set_status(bool is_error, const char *format, va_list args)
@@ -80,6 +84,23 @@ void set_selection(Selection *next)
     ed.view->selection = *next;
 }
 
+bool apply_edits(EditList *edits, Selection *after)
+{
+    bool too_many = after && after->count >= MAX_RANGES;
+    bool ok = document_change(ed.view, edits, after);
+    if (!ok)
+        show_error(too_many ? "Too many selections" : "Out of memory");
+    edit_free(edits);
+    if (after)
+        selection_free(after);
+    return ok;
+}
+
+int current_register(void)
+{
+    return ed.chosen_register ? ed.chosen_register : DEFAULT_REGISTER;
+}
+
 void map_ranges(Range (*move)(Range r))
 {
     Selection *selection = &ed.view->selection;
@@ -111,6 +132,13 @@ static void scroll_across(View *view, const Row *row, long cursor)
         view->left = column - view->width + margin + 1;
 }
 
+void cursor_rows(const View *view, int *highest, int *lowest)
+{
+    int above = (view->height - 1) / 2, below = view->height / 2;
+    *highest = ed.settings.scrolloff < above ? ed.settings.scrolloff : above;
+    *lowest = view->height - 1 - (ed.settings.scrolloff < below ? ed.settings.scrolloff : below);
+}
+
 void scroll_to_cursor(View *view)
 {
     Text *t = &view->doc->text;
@@ -118,14 +146,13 @@ void scroll_to_cursor(View *view)
     long cursor = range_cursor(t, selection_primary(&view->selection));
     Row row = row_at(t, layout, cursor);
     Row top = row_at(t, layout, view->top);
-    int most = (view->height - 1) / 2;
-    int margin = ed.settings.scrolloff < most ? ed.settings.scrolloff : most;
-    int lowest = view->height - 1 - margin;
+    int highest, lowest;
+    cursor_rows(view, &highest, &lowest);
 
     int distance = top.start <= row.start ? rows_between(t, layout, top, &row, lowest) : -1;
-    if (distance < margin || distance > lowest) {
+    if (distance < highest || distance > lowest) {
         top = row;
-        for (int i = distance < margin ? margin : lowest; i > 0 && row_up(t, layout, &top); i--) {
+        for (int i = distance < highest ? highest : lowest; i > 0 && row_up(t, layout, &top); i--) {
         }
     }
     view->top = top.start;
@@ -153,6 +180,25 @@ static bool take_digit(int key)
     return true;
 }
 
+static void end_command(void)
+{
+    bool waiting = ed.menu || ed.on_key;
+    if (waiting)
+        return;
+    ed.count = 0;
+    ed.chosen_register = 0;
+}
+
+static void run_command(void (*run)(void))
+{
+    Mode before = ed.mode;
+    run();
+    if (ed.mode == MODE_INSERT && before != MODE_INSERT) {
+        ed.insert_entry = run;
+        buf_clear(&ed.insert_keys);
+    }
+}
+
 static void normal_key(int key)
 {
     const Keymap *map = ed.menu ? ed.menu : &normal_keys;
@@ -165,21 +211,28 @@ static void normal_key(int key)
     else if (binding && binding->menu)
         ed.menu = binding->menu;
     else if (binding)
-        binding->run();
-    if (!ed.menu && !ed.on_key)
-        ed.count = 0;
+        run_command(binding->run);
+    // Choosing a register is only the start of a command.
+    if (!(binding && binding->run == select_register))
+        end_command();
 }
 
 void editor_key(int key)
 {
     buf_clear(&ed.status);
+    if (ed.macro_register)
+        key_write(&ed.macro_keys, key);
     if (ed.on_key) {
         void (*on_key)(int) = ed.on_key;
         ed.on_key = NULL;
+        if (ed.mode == MODE_INSERT)
+            buf_add(&ed.insert_keys, &key, sizeof key);
         if (key != KEY_ESC)
             on_key(key);
-        if (!ed.on_key)
-            ed.count = 0;
+        if (on_key != use_register)
+            end_command();
+    } else if (ed.mode == MODE_INSERT) {
+        insert_key(key);
     } else {
         normal_key(key);
     }

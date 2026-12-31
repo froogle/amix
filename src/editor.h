@@ -37,7 +37,18 @@ typedef struct {
     void (*on_key)(int key);    // a command waiting for one more key
     Buf status;                 // message on the bottom line
     bool status_is_error;
-    FindChar last_find;
+    FindChar asked_find;        // f, t, F or T waiting for its character
+    FindChar last_find;         // for Alt-.
+    long last_find_count;
+    int chosen_register;        // picked with `"` for the next command; 0 when none was
+
+    bool appending;             // `a`: step the cursor back when insert mode ends
+    bool fresh_indent;          // the indent of this line was put there by us
+    void (*insert_entry)(void); // the command that last entered insert mode...
+    Buf insert_keys;            // ...and what was typed, for `.`
+    int macro_register;         // being recorded; 0 when none is
+    Buf macro_keys;
+    bool replaying[256];
 } Editor;
 
 extern Editor ed;
@@ -51,6 +62,13 @@ void show_error(const char *format, ...) __attribute__((format(printf, 1, 2)));
 
 // ---- For commands
 
+// Make the edits, then free them. Shows a message if there was no memory.
+bool apply_edits(EditList *edits, Selection *after);
+void enter_insert_mode(void);
+void insert_key(int key);
+// The register for this command.
+int current_register(void);
+
 Text *current_text(void);
 bool is_extending(void);        // in select mode, movements extend
 long repeat_count(void);        // the typed count, or 1
@@ -59,6 +77,8 @@ Layout view_layout(const View *view);
 void set_selection(Selection *next);
 // Run `move` on every range.
 void map_ranges(Range (*move)(Range r));
+// The rows a cursor may be on: `scrolloff` in from the top and bottom.
+void cursor_rows(const View *view, int *highest, int *lowest);
 // Put the primary cursor inside the view's rows, `scrolloff` from its edges.
 void scroll_to_cursor(View *view);
 

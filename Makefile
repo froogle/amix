@@ -12,7 +12,9 @@ HOST_OBJ = $(CORE:src/%.c=build/host/%.o) $(patsubst tests/host/%.c,build/host/h
 
 test_binaries = $(patsubst tests/%.c,build/host/%,$(1))
 
-.PHONY: test check host-tests clean
+# make compare    play random keys in amix and in the real Helix, and compare
+
+.PHONY: test check host-tests compare clean
 .SECONDARY:
 
 test: $(call test_binaries,$(T))
@@ -37,6 +39,17 @@ build/host/harness.o build/host/typing.o: build/host/%.o: tests/%.c $(HEADERS)
 
 build/host/test_%: tests/test_%.c $(HOST_OBJ)
 	$(CC_HOST) $(HOST_FLAGS) -o $@ $^
+
+# Not part of check: needs Helix itself on this machine.
+compare: build/host/play
+	python3 tests/compare/compare_helix.py $(CASES)
+
+build/host/play: tests/compare/play.c $(filter-out build/host/harness.o,$(HOST_OBJ)) build/host/harness_only.o
+	$(CC_HOST) $(HOST_FLAGS) -o $@ $^
+
+build/host/harness_only.o: tests/harness.c $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC_HOST) $(HOST_FLAGS) -Dmain=harness_main -Dtests=no_tests -c -o $@ $<
 
 clean:
 	rm -rf build

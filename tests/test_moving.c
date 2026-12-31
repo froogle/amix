@@ -43,8 +43,25 @@ static void finding_characters(void)
     check_keys("#[a|]#bc", "f<esc>l", "a#[b|]#c");
 }
 
+static void modes(void)
+{
+    check_keys("#[a|]#bcd", "vl<esc>l", "ab#[c|]#d");
+    check_keys("#[a|]#bcd", "vlvl", "ab#[c|]#d");
+    check_keys("#[a|]#\n", "vj", "#[a|]#\n");
+    check_keys("#[a|]#bc", "9999999999l", "abc#[|]#");
+}
+
+static void repeated_finds(void)
+{
+    check_keys("#[a|]#bcbdbebf", "2fb<A-.>", "abc#[bdbeb|]#f");
+    check_keys("#[a|]#bcbdbebf", "fb3<A-.>", "abcbd#[beb|]#f");
+    check_keys("#[a|]#bcbd", "fbf<esc><A-.>", "a#[bcb|]#d");
+}
+
 static void places(void)
 {
+    check_keys("\t#[a|]#bcdef", "3g|", "\ta#[b|]#cdef");
+    check_keys("  #[ |]# \n", "gs", "  #[ |]# \n");
     check_keys("  ab#[c|]#\n", "gh", "#[ |]# abc\n");
     check_keys("#[ |]# abc\n", "gl", "  ab#[c|]#\n");
     check_keys("#[ |]# abc\n", "gs", "  #[a|]#bc\n");
@@ -68,6 +85,13 @@ static void lines(void)
 
 static void many_ranges(void)
 {
+    check_keys("#[a|]#b#(c|)#d#(e|)#", "(", "#(a|)#b#(c|)#d#[e|]#");
+    check_keys("#[a|]#b#(c|)#d#(e|)#", ")", "#(a|)#b#[c|]#d#(e|)#");
+    check_keys("#(a|)##(b|)#c#[d|]#", "<A-_>", "#(ab|)#c#[d|]#");
+    check_keys("#(|a)#b#[|c]#", "<A-minus>", "#[|abc]#");
+    check_keys("#(ab|)#\n#[  |]#\n#(cd|)#\n", "_", "#(ab|)#\n  \n#[cd|]#\n");
+    check_keys("#[a\nb|]#\nc\nd\n", "C", "#(a\nb|)#\n#[c\nd|]#\n");
+    check_keys("a#[b|]#c\n", "<A-x>", "a#[b|]#c\n");
     check_keys("#[ab|]#\n\nabc", "C", "#(ab|)#\n\n#[ab|]#c");
     check_keys("ab\n\n#[ab|]#c", "<A-C>", "#[ab|]#\n\n#(ab|)#c");
     check_keys("#(a|)#b #[c|]#d", "vl", "#(ab|)# #[cd|]#");
@@ -100,6 +124,34 @@ static void wrapped_lines(void)
     close_editor();
 }
 
+static void odd_wrapping(void)
+{
+    // A word too long to move whole is cut, and rows keep the line's indent.
+    open_marked("  #[a|]#bcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz 1\n");
+    ed.settings.soft_wrap = true;
+    press("j");
+    // Row one holds 37 letters. Row two begins at column 4, under the cursor's 2.
+    check(selection_primary(&ed.view->selection).anchor == 39);
+    close_editor();
+}
+
+static void scrolling_sideways(void)
+{
+    open_marked("#[1|]#23456789 123456789 123456789 123456789 123456789 123456789 ");
+    press("50l");
+    check(ed.view->left == 50 - 40 + 5 + 1);
+    press("40h");
+    check(ed.view->left == 5);
+    press("gh");
+    check(ed.view->left == 0);
+    close_editor();
+}
+
+static void paging_at_the_top(void)
+{
+    check_keys("#[1|]#\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n", "<C-b>", "#[1|]#\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n");
+}
+
 static void scrolling(void)
 {
     open_marked("#[1|]#\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n");
@@ -114,11 +166,21 @@ static void scrolling(void)
     check(text_line_of(t, selection_primary(&ed.view->selection).anchor) == 13);
     press("gt");
     check(text_line_of(t, selection_primary(&ed.view->selection).anchor) == 8);
-    press("<C-b>");
+    press("gb");
+    check(text_line_of(t, selection_primary(&ed.view->selection).anchor) == 13);
+    press("gc");
+    check(text_line_of(t, selection_primary(&ed.view->selection).anchor) == 10);
+    press("<C-f>");
+    check(text_line_of(t, ed.view->top) == 16);
+    check(text_line_of(t, selection_primary(&ed.view->selection).anchor) == 18);
+    press("<C-b><C-b>");
+    check(ed.view->top == 0);
+    check(text_line_of(t, selection_primary(&ed.view->selection).anchor) == 7);
+    press("<C-d><C-u>");
     check(ed.view->top == 0);
     ed.settings.scrolloff = 999;
     press("10gg");
-    check(text_line_of(t, ed.view->top) == 4);
+    check(text_line_of(t, ed.view->top) == 5);
     close_editor();
 }
 
@@ -126,10 +188,15 @@ void tests(void)
 {
     characters_and_lines();
     words();
+    modes();
     finding_characters();
+    repeated_finds();
     places();
     lines();
     many_ranges();
     wrapped_lines();
+    odd_wrapping();
+    paging_at_the_top();
     scrolling();
+    scrolling_sideways();
 }

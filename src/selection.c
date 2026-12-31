@@ -117,7 +117,7 @@ static bool overlap(Range a, Range b)
     return range_from(a) == range_from(b) || (range_to(a) > range_from(b) && range_to(b) > range_from(a));
 }
 
-static Range merge(Range a, Range b)
+Range range_merge(Range a, Range b)
 {
     long from = range_from(a) < range_from(b) ? range_from(a) : range_from(b);
     long to = range_to(a) > range_to(b) ? range_to(a) : range_to(b);
@@ -136,7 +136,7 @@ void selection_tidy(Selection *s, const Text *t)
     long kept = 0;
     for (long i = 1; i < s->count; i++) {
         if (overlap(s->ranges[kept], s->ranges[i]))
-            s->ranges[kept] = merge(s->ranges[kept], s->ranges[i]);
+            s->ranges[kept] = range_merge(s->ranges[kept], s->ranges[i]);
         else
             s->ranges[++kept] = s->ranges[i];
     }

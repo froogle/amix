@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Play the same keys in amix and in the real Helix, and show where they differ.
+
+compare_helix.py [cases] [seed]     random texts and keys
+compare_helix.py --keys TEXT KEYS   one case; TEXT may use \\n and \\t
+
+Each case ends with keys that write marks into the text: @ and ~ round every
+selection, ^ at every cursor and ! at the primary cursor.
+"""
+import fcntl
+import os
+import pty
+import random
+import re
+import select
+import struct
+import subprocess
+import sys
+import tempfile
+import termios
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+PLAY = "build/host/play"
+MARKS = "<esc>i@<esc>a~<esc>;i^<esc>,i!<esc>"
+CONFIG = """[editor]
+auto-format = false
+insert-final-newline = false
+[editor.lsp]
+enable = false
+"""
+NAMED = {
+    "ret": "\r", "esc": "\x1b", "tab": "\t", "space": " ", "lt": "<", "gt": ">",
+    "backspace": "\x7f", "minus": "-", "del": "\x1b[3~",
+    "left": "\x1b[D", "right": "\x1b[C", "up": "\x1b[A", "down": "\x1b[B",
+    "home": "\x1b[H", "end": "\x1b[F",
+}
+KEYS = """h j k l w b e W B E 2w 3l fa ta Fb Tb f<ret> <A-.> ge gg gh gl gs 2g|
+x x X <A-x> ; <A-;> <A-:> % , ) ( C <A-C> <A-s> <A-minus> <A-_> _ v v <esc>
+d <A-d> y yp yP p P R rx r<ret> ~ ` <A-`> J <A-J> > <lt> <C-a> <C-x> & <A-)> <A-(>
+u u U <A-u> <A-U> . ib<esc> a(<esc> i"<esc> Ac<esc> I{<ret>d<esc> o<esc> oe<esc> O<esc> Of<esc> 2og<esc>
+cz<esc> i<C-w><esc> i<C-u><esc> i<C-k><esc> i<del><esc> i<backspace><esc> i<ret><esc> a<ret><esc>
+Qlx<esc>Q q 2j 2k""".split()
+WINDOW_KEYS = "gt gc gb 3gt 99gt 3gb 99gb <C-d> <C-u> <C-f> <C-b> 3<C-d> 2<C-f> 10j 20gg v ge 5k w x C".split()
+PIECES = ["a", "b", "ab", "abc", " ", " ", "  ", ".", "(", ")", "12", "-7", "\n", "\n", "\n\n", "\t", "foo_bar", "A.b"]
+
+
+def key_bytes(keys):
+    for match in re.finditer(r"<([^<>]+)>|(.)", keys, re.S):
+        name, prefix, ctrl = match[1] or match[2], "", False
+        while match[1] and len(name) > 2 and name[1] == "-":
+            prefix = "\x1b" if name[0] == "A" else prefix
+            ctrl = ctrl or name[0] == "C"
+            name = name[2:]
+        text = NAMED.get(name, name) if match[1] else name
+        yield prefix + (chr(ord(text) & 31) if ctrl else text)
+
+
+def play_helix(folder, text, keys):
+    path, config = os.path.join(folder, "case.txt"), os.path.join(folder, "config.toml")
+    with open(path, "w", newline="") as out:
+        out.write(text)
+    with open(config, "w") as out:
+        out.write(CONFIG)
+    pid, screen = pty.fork()
+    if pid == 0:
+        os.environ["TERM"] = "xterm-256color"
+        os.execvp("helix", ["helix", "-c", config, "--log", os.path.join(folder, "log"), path])
+    fcntl.ioctl(screen, termios.TIOCSWINSZ, struct.pack("HHHH", 12, 60, 0, 0))
+
+    def watch(seconds):
+        end = time.time() + seconds
+        while time.time() < end:
+            if select.select([screen], [], [], 0.01)[0]:
+                try:
+                    if b"\x1b[c" in os.read(screen, 65536):
+                        os.write(screen, b"\x1b[?62c")
+                except OSError:
+                    return
+    watch(0.7)
+    for key in key_bytes(keys):
+        os.write(screen, key.encode())
+        watch(0.03 if key != "\x1b" else 0.08)
+    os.write(screen, b":wq\r")
+    os.waitpid(pid, 0)
+    os.close(screen)
+    with open(path, newline="") as saved:
+        return saved.read()
+
+
+def play_amix(folder, text, keys):
+    path = os.path.join(folder, "amix.txt")
+    with open(path, "w", newline="") as out:
+        out.write(text)
+    done = subprocess.run([PLAY, path, keys], capture_output=True, text=True, timeout=20)
+    return done.stdout if done.returncode == 0 else done.stderr[-600:]
+
+
+def compare(case):
+    text, keys = case
+    with tempfile.TemporaryDirectory() as folder:
+        return text, keys, play_helix(folder, text, keys + MARKS), play_amix(folder, text, keys + MARKS)
+
+
+def random_case(rng):
+    if rng.random() < 0.2:
+        text = "".join(f"{n} {'x' * rng.randint(0, 3)}\n" for n in range(rng.randint(1, 40)))
+        return text, "".join(rng.choice(WINDOW_KEYS) for _ in range(rng.randint(1, 5)))
+    text = "".join(rng.choice(PIECES) for _ in range(rng.randint(0, 14)))
+    return text, "".join(rng.choice(KEYS) for _ in range(rng.randint(1, 4)))
+
+
+def main():
+    if sys.argv[1:2] == ["--keys"]:
+        cases = [(sys.argv[2].encode().decode("unicode_escape"), sys.argv[3])]
+    else:
+        rng = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 1)
+        cases = [random_case(rng) for _ in range(int(sys.argv[1]) if len(sys.argv) > 1 else 300)]
+    different = 0
+    with ThreadPoolExecutor(12) as pool:
+        for text, keys, helix, amix in pool.map(compare, cases):
+            if helix != amix:
+                different += 1
+                print(f"{keys}   on {text!r}\n   helix {helix!r}\n   amix  {amix!r}")
+    print(f"{len(cases)} cases, {different} different")
+    sys.exit(1 if different else 0)
+
+
+main()

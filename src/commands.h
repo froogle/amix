@@ -60,4 +60,46 @@ void merge_selections(void);
 void merge_touching_selections(void);
 void trim_selections(void);
 
+// ---- commands_change.c
+void select_register(void);
+void use_register(int key);
+void yank(void);
+void delete_selection(void);
+void delete_selection_quietly(void);
+void change_selection(void);
+void change_selection_quietly(void);
+void replace_with_char(void);
+void replace_with_yanked(void);
+void paste_after(void);
+void paste_before(void);
+void switch_case(void);
+void make_lowercase(void);
+void make_uppercase(void);
+void join_lines(void);
+void join_lines_and_select(void);
+void indent_lines(void);
+void unindent_lines(void);
+void increment(void);
+void decrement(void);
+void align_selections(void);
+void rotate_contents_forward(void);
+void rotate_contents_backward(void);
+void toggle_comments(void);
+void undo(void);
+void redo(void);
+void earlier(void);
+void later(void);
+
+// ---- commands_insert.c
+void insert_before(void);
+void insert_after(void);
+void insert_at_line_start(void);
+void insert_at_line_end(void);
+void open_below(void);
+void open_above(void);
+void leave_insert_mode(void);
+void repeat_last_insert(void);
+void record_macro(void);
+void replay_macro(void);
+
 #endif

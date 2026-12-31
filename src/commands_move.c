@@ -132,7 +132,7 @@ WORD_COMMAND(prev_big_word_start, WORD_START_PREV, true)
 static Range find_char(Range r)
 {
     long cursor = cursor_of(r);
-    long found = motion_find(current_text(), cursor, ed.last_find, repeat_count());
+    long found = motion_find(current_text(), cursor, ed.last_find, ed.last_find_count);
     if (found < 0)
         return r;
     Range from = is_extending() ? r : range_make(cursor, cursor);
@@ -145,13 +145,15 @@ static void find_typed_char(int key)
         key = '\n';
     if (key > 255)
         return;
+    ed.last_find = ed.asked_find;
     ed.last_find.wanted = key;
+    ed.last_find_count = repeat_count();
     map_ranges(find_char);
 }
 
 static void ask_for_char(bool forward, bool onto)
 {
-    ed.last_find = (FindChar){0, forward, onto};
+    ed.asked_find = (FindChar){0, forward, onto};
     ed.on_key = find_typed_char;
 }
 
@@ -177,7 +179,7 @@ void till_prev_char(void)
 
 void repeat_last_find(void)
 {
-    if (ed.last_find.wanted)
+    for (long n = repeat_count(); n > 0 && ed.last_find_count > 0; n--)
         map_ranges(find_char);
 }
 
@@ -203,13 +205,18 @@ static Range line_end(Range r)
 
 static Range line_first_nonblank(Range r)
 {
-    return put_cursor(r, first_nonblank(current_text(), cursor_line(r)));
+    long line = cursor_line(r), pos = first_nonblank(current_text(), line);
+    bool all_blank = pos == text_line_end(current_text(), line);
+    return all_blank ? r : put_cursor(r, pos);
 }
 
 static Range line_column(Range r)
 {
-    Row row = row_at(current_text(), unwrapped(), cursor_of(r));
-    return put_cursor(r, row_pos(current_text(), unwrapped(), &row, repeat_count() - 1));
+    long line = cursor_line(r);
+    long pos = text_line_start(current_text(), line), end = text_line_end(current_text(), line);
+    for (long n = repeat_count() - 1; n > 0 && pos < end; n--)
+        pos = text_next(current_text(), pos);
+    return put_cursor(r, pos);
 }
 
 void goto_line_start(void)
@@ -274,25 +281,44 @@ static Row row_in_window(int rows)
     return row;
 }
 
-static int window_margin(void)
+// The last row there is, counted from the top of the window.
+static int last_row_in_window(void)
 {
-    int most = (ed.view->height - 1) / 2;
-    return ed.settings.scrolloff < most ? ed.settings.scrolloff : most;
+    Row row = row_at(current_text(), view_layout(ed.view), ed.view->top);
+    int count = 0;
+    while (count < ed.view->height - 1 && row_down(current_text(), view_layout(ed.view), &row))
+        count++;
+    return count;
+}
+
+static void goto_window_row(long row)
+{
+    int highest, lowest, last = last_row_in_window();
+    cursor_rows(ed.view, &highest, &lowest);
+    if (row < highest)
+        row = highest;
+    if (row > last - highest)
+        row = last - highest;
+    put_every_cursor(row_in_window(row > 0 ? row : 0).start);
 }
 
 void goto_window_top(void)
 {
-    put_every_cursor(row_in_window(window_margin() + repeat_count() - 1).start);
+    int highest, lowest;
+    cursor_rows(ed.view, &highest, &lowest);
+    goto_window_row(highest + repeat_count() - 1);
 }
 
 void goto_window_center(void)
 {
-    put_every_cursor(row_in_window((ed.view->height - 1) / 2).start);
+    goto_window_row(last_row_in_window() / 2);
 }
 
 void goto_window_bottom(void)
 {
-    put_every_cursor(row_in_window(ed.view->height - 1 - window_margin() - (repeat_count() - 1)).start);
+    int highest, lowest;
+    cursor_rows(ed.view, &highest, &lowest);
+    goto_window_row(last_row_in_window() - highest - (repeat_count() - 1));
 }
 
 static void scroll_view(long rows)
@@ -305,30 +331,55 @@ static void scroll_view(long rows)
     ed.view->top = top.start;
 }
 
-// Move the window and take the cursor along.
-static void scroll_with_cursor(long rows)
+// Bring the primary cursor back inside the window after it has moved.
+static void follow_window(void)
 {
+    Range *primary = &ed.view->selection.ranges[ed.view->selection.primary];
+    int highest, lowest;
+    cursor_rows(ed.view, &highest, &lowest);
+    long cursor = cursor_of(*primary);
+    lowest = ed.view->height - 1 - highest;
+    Row first = row_in_window(highest), last = row_in_window(lowest);
+    if (cursor < first.start)
+        *primary = range_make(is_extending() ? primary->anchor : first.start, first.start);
+    else if (cursor >= last.end && row_at(current_text(), view_layout(ed.view), cursor).start != last.start)
+        *primary = range_make(is_extending() ? primary->anchor : last.start, last.start);
+    selection_tidy(&ed.view->selection, current_text());
+}
+
+static void scroll_page(int rows)
+{
+    long top = ed.view->top;
     scroll_view(rows);
-    ed.count = rows < 0 ? -rows : rows;
-    map_ranges(rows < 0 ? up : down);
+    if (ed.view->top != top)
+        follow_window();
 }
 
 void page_up(void)
 {
-    scroll_with_cursor(-repeat_count() * ed.view->height);
+    scroll_page(-ed.view->height);
 }
 
 void page_down(void)
 {
-    scroll_with_cursor(repeat_count() * ed.view->height);
+    scroll_page(ed.view->height);
+}
+
+// Move the window and every cursor by the same number of rows.
+static void half_page(int direction)
+{
+    int rows = ed.view->height / 2;
+    scroll_view(direction * rows);
+    ed.count = rows;
+    map_ranges(direction < 0 ? up : down);
 }
 
 void half_page_up(void)
 {
-    scroll_with_cursor(-repeat_count() * (ed.view->height / 2));
+    half_page(-1);
 }
 
 void half_page_down(void)
 {
-    scroll_with_cursor(repeat_count() * (ed.view->height / 2));
+    half_page(1);
 }

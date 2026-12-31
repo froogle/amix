@@ -6,6 +6,7 @@
 #ifndef DOCUMENT_H
 #define DOCUMENT_H
 
+#include "language.h"
 #include "memory.h"
 #include "selection.h"
 #include "text.h"
@@ -70,6 +71,9 @@ typedef struct View {
 struct Document {
     Text text;
     History history;
+    const Language *language;
+    bool indent_with_tabs;
+    int indent_width;
     long saved_id;       // the revision that is on disk
     View *views;
     long last_change;    // where the latest edit was, for goto-last-change

@@ -1,9 +1,21 @@
 // Commands that shape selections without changing text.
 #include "commands.h"
 
+// Past the last character there is nothing to extend, so take that one.
+static Range off_the_end(Range r)
+{
+    bool at_end = r.anchor == r.head && r.head == text_len(current_text());
+    return at_end ? range_make(text_prev(current_text(), r.head), r.head) : r;
+}
+
 void enter_select_mode(void)
 {
-    ed.mode = ed.mode == MODE_SELECT ? MODE_NORMAL : MODE_SELECT;
+    if (ed.mode == MODE_SELECT) {
+        ed.mode = MODE_NORMAL;
+        return;
+    }
+    map_ranges(off_the_end);
+    ed.mode = MODE_SELECT;
 }
 
 void exit_select_mode(void)
@@ -167,7 +179,7 @@ static void add_copies(Selection *to, Range r, int direction, bool is_primary)
     long lines = head.line > anchor.line ? head.line - anchor.line : anchor.line - head.line;
     long step = (lines + 1) * direction;
     long wanted = repeat_count();
-    while (wanted > 0) {
+    while (wanted > 0 && !to->failed) {
         head.line += step;
         anchor.line += step;
         bool outside = head.line < 0 || anchor.line < 0 || head.line >= text_line_count(t) || anchor.line >= text_line_count(t);
@@ -187,7 +199,7 @@ static void copy_selection(int direction)
 {
     const Selection *selection = &ed.view->selection;
     Selection next = {0};
-    for (long i = 0; i < selection->count; i++) {
+    for (long i = 0; i < selection->count && !next.failed; i++) {
         bool is_primary = i == selection->primary;
         if (is_primary)
             next.primary = next.count;
@@ -230,8 +242,8 @@ void split_selection_on_newline(void)
 void merge_selections(void)
 {
     Selection *selection = &ed.view->selection;
-    Range first = selection->ranges[0], last = selection->ranges[selection->count - 1];
-    selection->ranges[0] = range_make(range_from(first), range_to(last));
+    for (long i = 1; i < selection->count; i++)
+        selection->ranges[0] = range_merge(selection->ranges[0], selection->ranges[i]);
     selection->count = 1;
     selection->primary = 0;
 }
@@ -243,7 +255,7 @@ void merge_touching_selections(void)
     for (long i = 1; i < selection->count; i++) {
         Range *last = &selection->ranges[kept], next = selection->ranges[i];
         if (range_to(*last) == range_from(next))
-            *last = range_make(range_from(*last), range_to(next));
+            *last = range_merge(*last, next);
         else
             selection->ranges[++kept] = next;
         if (i == selection->primary)
@@ -263,6 +275,7 @@ void trim_selections(void)
 {
     const Selection *selection = &ed.view->selection;
     Selection next = {0};
+    bool primary_kept = false;
     for (long i = 0; i < selection->count; i++) {
         long from = range_from(selection->ranges[i]), to = range_to(selection->ranges[i]);
         while (from < to && is_space(from))
@@ -271,8 +284,9 @@ void trim_selections(void)
             to--;
         if (from == to)
             continue;
-        if (i <= selection->primary)
+        if (i == selection->primary || !primary_kept)
             next.primary = next.count;
+        primary_kept = primary_kept || i == selection->primary;
         selection_add(&next, range_facing(from, to, selection->ranges[i]));
     }
     if (next.count > 0) {

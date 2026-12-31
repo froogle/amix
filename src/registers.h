@@ -1,0 +1,28 @@
+// Registers: named places that hold copied text, one value per selection.
+#ifndef REGISTERS_H
+#define REGISTERS_H
+
+#include "memory.h"
+
+#define DEFAULT_REGISTER '"'
+#define SEARCH_REGISTER '/'
+#define COMMAND_REGISTER ':'
+#define MACRO_REGISTER '@'
+#define NO_REGISTER '_' // throws away what is put in it
+
+typedef struct {
+    Buf text;  // every value, one after another
+    Buf ends;  // where each value ends, as longs
+} Values;
+
+void values_add(Values *values, const char *text, long len);
+long values_count(const Values *values);
+const char *values_get(const Values *values, long index, long *len);
+void values_free(Values *values);
+
+// Takes over the values. Says so and keeps the old ones if they are incomplete.
+bool register_set(int name, Values *values);
+const Values *register_get(int name);
+void registers_free(void);
+
+#endif

@@ -31,6 +31,8 @@ long range_cursor(const Text *t, Range r);
 Range range_make(long anchor, long head);
 // The same span as from..to, facing the same way as `like`.
 Range range_facing(long from, long to, Range like);
+// One range over both. Backward only if both were.
+Range range_merge(Range a, Range b);
 // Move the cursor onto the character at pos. When extending, the anchor stays.
 Range range_put_cursor(const Text *t, Range r, long pos, bool extend);
 

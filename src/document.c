@@ -509,6 +509,8 @@ bool document_init(Document *doc, const char *data, long len)
         document_free(doc);
         return false;
     }
+    doc->language = &language_text;
+    doc->indent_width = 4;
     h->cap = 8;
     h->count = 1;
     h->next_id = 1;
