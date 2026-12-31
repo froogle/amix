@@ -26,6 +26,7 @@ static Choice *choices;                   // room for MOST_CHOICES
 static unsigned char order[MOST_CHOICES]; // of choices, the best first
 static int count;
 static int chosen = -1; // none
+static bool has_failed;         // there was no memory to look
 static bool is_for_name;       // of the command, not one of its words
 static WordKind kind;
 static Buf before;             // the line up to what is being completed
@@ -274,7 +275,8 @@ bool completion_start(void)
     read_line();
     if (!choices)
         choices = mem_get(MOST_CHOICES * sizeof *choices);
-    if (!choices || before.failed || folder.failed || typed.failed)
+    has_failed = !choices || before.failed || folder.failed || typed.failed;
+    if (has_failed)
         return true;
     if (is_for_name)
         for (int i = 0; command_lists[i]; i++)
@@ -300,7 +302,7 @@ static bool ends_in_slash(const char *name)
 }
 
 // The word in quotes if it needs them. A folder gets no quote at its end, so
-// that typing can go on.
+// that typing can go on. The command does as if there was one.
 static void add_quoted(Buf *line, const char *word)
 {
     bool needs_quotes = strpbrk(word, " \t%") || strchr("'\"`", *word);
@@ -314,7 +316,7 @@ static void add_quoted(Buf *line, const char *word)
             buf_add_char(line, '\'');
         buf_add_char(line, *c);
     }
-    if (!ends_in_slash(word))
+    if (kind != WORDS_FOLDERS && !ends_in_slash(word))
         buf_add_char(line, '\'');
 }
 
@@ -342,6 +344,8 @@ void completion_step(int step)
         completion_start();
     while (phase == LOOKING && !platform_escape_is_waiting())
         read_some(1);
+    if (has_failed)
+        show_error("Out of memory");
     if (phase != FOUND || count == 0)
         return;
     if (chosen < 0 && step < 0)

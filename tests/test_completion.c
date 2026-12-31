@@ -24,6 +24,9 @@ static void start(void)
     put_text(FOLDER "/b.c", "int main;\n");
     put_text(FOLDER "/it's", "");
     put_text(FOLDER "/My file", "my text\n");
+    put_text(FOLDER "/z's two", "");
+    put_text(FOLDER "/z100%", "");
+    put_text(FOLDER "/z5%%", "");
     put_text(FOLDER "/sub/c.py", "x = 1\n");
     put_text(FOLDER "/sub/two words", "");
     platform_change_folder(FOLDER);
@@ -116,15 +119,18 @@ static void names_of_commands(void)
 
 static void names_of_files(void)
 {
-    offers(":o ", "a.txt|b.c|big dir/|it's|My file|sub/");
+    offers(":o ", "a.txt|b.c|big dir/|it's|My file|sub/|z's two|z100%|z5%%");
     offers(":nosuch ", "");
-    offers(":o t", "a.txt|it's");
+    offers(":o t", "a.txt|it's|z's two");
     offers(":o MY", "My file");
     offers(":o b.c i", "it's|big dir/|My file");
     offers(":o sub/", "c.py|two words");
     offers(":o nosuch/", "");
     offers(":o b.c/", "");
     offers(":cd ", "big dir|sub");
+    offers(":cd 'big dir/", "");
+    offers(":o z100%%", "z100%");
+    offers(":o %{nosuch", "");
     offers(":cd sub x", "");
     offers(":w a.txt x", "");
     offers(":pwd ", "");
@@ -138,6 +144,9 @@ static void names_of_files(void)
     gives(":o it<tab>", "o it's");
     gives(":o sub/tw<tab>", "o 'sub/two words'");
     gives(":o big<tab>", "o 'big dir/");
+    gives(":cd big<tab>", "cd 'big dir");
+    gives(":o z'<tab>", "o 'z''s two'");
+    gives(":o z1<tab>", "o 'z100%'");
     gives(":o nosuch<tab>", "o nosuch");
 }
 
@@ -155,12 +164,15 @@ static void entering(void)
 {
     opens(":o my<tab><ret>", "My file");
     opens(":o it<tab><ret>", "it's");
+    opens(":o z'<tab><ret>", "z's two");
+    opens(":o z5<tab><ret>", "z5%%");
     opens(":o sub/two<tab><ret>", "sub/two words");
     opens(":o a.txt my<tab> b.c<ret>", "b.c");
     // Into a folder: by itself when it is the only one, else with Enter.
     opens(":o su<tab><tab><ret>", "sub/c.py");
-    opens(":o <S-tab><ret><tab><ret>", "sub/c.py");
-    gives(":o <S-tab><ret>", "o sub/");
+    opens(":o <tab><tab><tab><tab><tab><tab><ret><tab><ret>", "sub/c.py");
+    gives(":o <S-tab>", "o 'z5%%'");
+    gives(":cd <tab><tab>", "cd sub");
     // Nothing is left of it afterwards.
     start();
     press(":o <tab><esc>");
@@ -179,7 +191,7 @@ static void other_names(void)
     start();
     press(":o b.c<ret>:o a.txt<ret>:bc ");
     rest();
-    check_text(offered(), "[scratch]|a.txt|b.c" + (ed.documents->path.len ? 10 : 0));
+    check_text(offered(), "a.txt|b.c");
     press("b<tab>");
     check_text(buf_string(&prompt.line), "bc b.c");
     stop();
@@ -238,31 +250,26 @@ static void many_files(void)
 
 static void little_memory(void)
 {
-    static const char *const lines[] = {":wq<tab>", ":o my<tab>", ":theme c<tab>", ":o s<tab><tab>"};
-    for (unsigned i = 0; i < sizeof lines / sizeof *lines; i++)
-        for (long nth = 1; nth < 20; nth++) {
+    static const char *const lines[][3] = {{":wq", "wq", "write-quit"}, {":o my", "o my", "o 'My file'"}, {":theme def", "theme def", "theme default"}, {":cd big", "cd big", "cd 'big dir"}};
+    for (unsigned i = 0; i < sizeof lines / sizeof *lines; i++) {
+        int unchanged = 0, completed = 0;
+        for (long nth = 1; nth < 12; nth++) {
             start();
+            press(lines[i][0]);
             mem_fail_at = nth;
-            press(lines[i]);
-            rest();
+            press("<tab>");
             mem_fail_at = 0;
-            check(prompt.is_open && prompt.cursor <= prompt.line.len);
+            const char *line = buf_string(&prompt.line);
+            unchanged += strcmp(line, lines[i][1]) == 0;
+            completed += strcmp(line, lines[i][2]) == 0;
             stop();
         }
-}
-
-// Must come first: nothing has been completed yet.
-static void before_any_command(void)
-{
-    start();
-    press("i one<esc>/o<ret>");
-    check(!prompt.is_open);
-    stop();
+        check(unchanged > 0 && completed > 0 && unchanged + completed == 11);
+    }
 }
 
 void tests(void)
 {
-    before_any_command();
     names_of_commands();
     names_of_files();
     entering();

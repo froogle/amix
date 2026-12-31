@@ -124,7 +124,9 @@ static long add_word(Buf *to, const char *text, long len, long at, bool expands)
             at++;
         else if (ends)
             return quote ? at + 1 : at;
-        if (!expands || quote == '\'' || quote == '`')
+        bool is_plain = quote == '\'' || quote == '`';
+        bool is_variable = text[at] == '%' && at + 1 < len && text[at + 1] == '{';
+        if (is_plain || (is_variable && !expands))
             buf_add_char(to, text[at++]);
         else
             at = add_expanded(to, text, len, at);
