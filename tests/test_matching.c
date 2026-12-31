@@ -93,16 +93,17 @@ static void far_brackets(void)
 
 static void stopping_a_long_search(void)
 {
+    // Colours are only missing below the first line.
     static const char *const keys[] = {"mm", "mim", "maf", "]f", "]a", "]c"};
     for (unsigned i = 0; i < sizeof keys / sizeof *keys; i++) {
-        open_marked("int f(a) { #[b|]#; } // c\nint g(d) { }\n");
+        open_marked("\nint f(a) { #[b|]#; } // c\nint g(d) { }\n");
         document_set_language(ed.view->doc, &language_c);
         platform_escape_waits = true;
         press(keys[i]);
         platform_escape_waits = false;
-        check_text(marked_text(), "int f(a) { #[b|]#; } // c\nint g(d) { }\n");
+        check_text(marked_text(), "\nint f(a) { #[b|]#; } // c\nint g(d) { }\n");
         press("mm");
-        check_text(marked_text(), "int f(a) { b; #[}|]# // c\nint g(d) { }\n");
+        check_text(marked_text(), "\nint f(a) { b; #[}|]# // c\nint g(d) { }\n");
         close_editor();
     }
 }

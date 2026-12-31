@@ -1,6 +1,7 @@
 // Moving and selecting.
 #include <string.h>
 
+#include "labels.h"
 #include "typing.h"
 
 static void characters_and_lines(void)
@@ -217,6 +218,7 @@ static void going_to_a_label(void)
     check_keys(text, "gwad", "abc de fghi\nj kl #[mno|]#\n");
     check_keys(text, "vgwaa", "abc #[de fghi|]#\nj kl mno\n");
     check_keys(text, "vgwab", "#[|abc d]#e fghi\nj kl mno\n");
+    check_keys("ab #[|cd]# ef", "vgwaa", "ab #[cd ef|]#");
     check_keys("ab c#[d|]#", "gwaa", "#[ab|]# cd");
     check_keys("ab#[ |]#cd", "gwaa", "ab #[cd|]#");
     // No such label. The first letter alone can say so, and then the next key
@@ -225,6 +227,13 @@ static void going_to_a_label(void)
     check_keys(text, "gwzd", "abc #[e|]# fghi\nj kl mno\n");
     check_keys(text, "gwa<esc>d", "abc #[e|]# fghi\nj kl mno\n");
     check_keys("#[a|]# b\n", "gwd", "#[ |]#b\n");
+    // Only words in the window have one: ten lines, and one below them.
+    static const char twenty[] = "#[a|]#b\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\n";
+    check_keys(twenty, "gwakd", "#[b|]#\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\nab\n");
+    open_marked(twenty);
+    press("gegw");
+    check(labels.count > 1 && labels.count <= 10);
+    close_editor();
 }
 
 void tests(void)

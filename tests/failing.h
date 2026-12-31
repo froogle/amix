@@ -16,6 +16,8 @@ extern bool platform_read_fails;
 extern bool platform_clipboard_fails;
 // Esc seems to be waiting while this is set.
 extern bool platform_escape_waits;
+// Set to N to have it wait from the Nth time that somebody looks. Zero: never.
+extern long platform_escape_after;
 // Where the settings are, instead of where they are on this machine.
 extern const char *platform_settings_are_in;
 

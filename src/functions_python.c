@@ -174,15 +174,23 @@ Span python_object_before(Document *doc, long pos, int kind)
     return NO_SPAN;
 }
 
-bool python_comments_go_together(Document *doc, long line, long next_line)
+static void look_round(Document *doc, long line, long next_line, Surroundings *round)
 {
-    int comment = 0, next_comment = 0, before = -1, after = -1;
+    round->is_known = true;
+    round->before = round->after = -1;
+    for (long l = line; l >= 0 && kind_of_line(doc, l, &round->before) != STATEMENT_LINE; l--) {
+    }
+    for (long l = next_line; l < text_line_count(&doc->text) && kind_of_line(doc, l, &round->after) != STATEMENT_LINE; l++) {
+    }
+}
+
+bool python_comments_go_together(Document *doc, long line, long next_line, Surroundings *round)
+{
+    int comment = 0, next_comment = 0;
     LineKind kind = kind_of_line(doc, line, &comment);
     kind_of_line(doc, next_line, &next_comment);
-    for (long l = line; l >= 0 && kind_of_line(doc, l, &before) != STATEMENT_LINE; l--) {
-    }
-    for (long l = next_line; l < text_line_count(&doc->text) && kind_of_line(doc, l, &after) != STATEMENT_LINE; l++) {
-    }
-    bool ends_block = (kind != COMMENT_LINE || comment >= before) && next_comment < before && after < before;
+    if (!round->is_known)
+        look_round(doc, line, next_line, round);
+    bool ends_block = (kind != COMMENT_LINE || comment >= round->before) && next_comment < round->before && round->after < round->before;
     return !ends_block;
 }

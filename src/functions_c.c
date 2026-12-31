@@ -9,7 +9,7 @@ static const bool statement_edges[256] = {
     ['{'] = true, ['}'] = true, [';'] = true, [':'] = true, ['('] = true, [')'] = true, ['['] = true, [']'] = true, ['>'] = true};
 static const bool closing_brace[256] = {['}'] = true};
 
-static bool is_directive_line(Reader *reader, long line)
+bool is_directive_line(Reader *reader, long line)
 {
     const Text *t = &reader->doc->text;
     part_at(reader, text_line_start(t, line));
@@ -166,7 +166,11 @@ bool follows_parens(Reader *reader, long open)
 {
     const Text *t = &reader->doc->text;
     long before = code_before(reader, open - 1);
-    return text_at(t, before) == ')' && text_at(t, before - 1) != ')';
+    if (text_at(t, before) != ')' || text_at(t, before - 1) == ')')
+        return false;
+    // Not so after a type, as in a = (struct b){ 1 } or return (c){ 2 }.
+    long name = code_before(reader, match_in_code(reader, before) - 1);
+    return char_kind(text_at(t, name)) == CHAR_WORD && !is_word_at(t, word_start(t, name), "return");
 }
 
 bool holds_statements(Reader *reader, long open)

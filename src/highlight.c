@@ -233,10 +233,11 @@ void highlight_go_on(void)
 
 void highlight_reach(Document *doc, long line)
 {
-    was_stopped = was_stopped || platform_escape_is_waiting();
+    // An Esc typed ahead of a search that is quick doesn't stop it.
     while (!was_stopped && !highlight_is_done(doc) && text_first_stale(&doc->text) <= line) {
-        highlight_work(doc, 1);
         was_stopped = platform_escape_is_waiting();
+        if (!was_stopped)
+            highlight_work(doc, 1);
     }
 }
 

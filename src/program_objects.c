@@ -35,21 +35,22 @@ bool next_pair_out(Document *doc, long *from, Span *pair)
 
 // ---- Comments. Those with nothing but blanks between them go together.
 
-static bool go_together(Reader *reader, Span comment, Span next)
+static bool go_together(Reader *reader, Span comment, Span next, Surroundings *round)
 {
     Document *doc = reader->doc;
-    return !is_python(doc) || python_comments_go_together(doc, text_line_of(&doc->text, comment.from), text_line_of(&doc->text, next.from));
+    return !is_python(doc) || python_comments_go_together(doc, text_line_of(&doc->text, comment.from), text_line_of(&doc->text, next.from), round);
 }
 
 static long start_of_comments(Reader *reader, Span comment)
 {
     const Text *t = &reader->doc->text;
+    Surroundings round = {0};
     for (;;) {
         long before = trim_end(t, 0, comment.from) - 1;
         if (before < 0 || part_at(reader, before) != IN_COMMENT)
             return comment.from;
         Span previous = comment_at(reader, before);
-        if (!go_together(reader, previous, comment))
+        if (!go_together(reader, previous, comment, &round))
             return comment.from;
         comment = previous;
     }
@@ -58,12 +59,13 @@ static long start_of_comments(Reader *reader, Span comment)
 static long end_of_comments(Reader *reader, Span comment)
 {
     const Text *t = &reader->doc->text;
+    Surroundings round = {0};
     for (;;) {
         long at = next_solid(reader, comment.to, text_len(t));
         if (at < 0 || part_at(reader, at) != IN_COMMENT)
             return comment.to;
         Span next = comment_at(reader, at);
-        if (!go_together(reader, comment, next))
+        if (!go_together(reader, comment, next, &round))
             return comment.to;
         comment = next;
     }
@@ -144,7 +146,13 @@ typedef struct {
     Reader *reader;
     long at, close;
     bool is_loop; // [a for a in b] has no items
+    bool has_directives; // lines such as #ifdef may stand between them
 } Items;
+
+static Items items_in(Reader *reader, Span pair)
+{
+    return (Items){reader, pair.from + 1, pair.to, false, !is_python(reader->doc)};
+}
 
 // The : of a lambda of Python, or `end`.
 static long colon_of_lambda(Reader *reader, long pos, long end)
@@ -181,6 +189,8 @@ static long end_of_item(Items *items, long from, Item *item)
             pos = match_in_code(reader, pos);
             if (pos < 0)
                 return items->close;
+        } else if (part == CODE_TEXT && c == '#' && items->has_directives) {
+            return pos;
         } else if (part == CODE_TEXT && c == ',') {
             item->comma = pos;
             return pos;
@@ -196,11 +206,29 @@ static long end_of_item(Items *items, long from, Item *item)
     return items->close;
 }
 
+// The next thing between the brackets, past any preprocessor lines.
+static long start_of_item(Items *items)
+{
+    Reader *reader = items->reader;
+    const Text *t = &reader->doc->text;
+    long pos = next_solid(reader, items->at, items->close);
+    bool skipped = false;
+    while (pos >= 0 && items->has_directives && text_at(t, pos) == '#') {
+        long line = text_line_of(t, pos);
+        while (is_directive_line(reader, line))
+            line++;
+        pos = next_solid(reader, text_line_start(t, line), items->close);
+        skipped = true;
+    }
+    // The comma of the item above may come only now.
+    return skipped && text_at(t, pos) == ',' ? next_solid(reader, pos + 1, items->close) : pos;
+}
+
 static bool next_item(Items *items, Item *item)
 {
     Reader *reader = items->reader;
     const Text *t = &reader->doc->text;
-    long from = items->is_loop ? -1 : next_solid(reader, items->at, items->close);
+    long from = items->is_loop ? -1 : start_of_item(items);
     if (from < 0)
         return false;
     *item = (Item){NO_SPAN, -1, -1};
@@ -262,7 +290,7 @@ static bool python_has_items(Reader *reader, Span pair, int kind)
         return false;
     // (a) is no tuple, and [a for a in b] is no list. Helix takes the a: b of
     // {a: b for a in c} for an entry, though.
-    Items items = {reader, pair.from + 1, pair.to, false};
+    Items items = items_in(reader, pair);
     Item item;
     while (next_item(&items, &item)) {
         if (items.is_loop)
@@ -294,8 +322,26 @@ static Span side_of_entry(Reader *reader, const Item *item, long pos)
 typedef struct {
     Items items;
     int kind;
-    bool is_enum, is_dict; // or a set
+    bool is_enum;
+    bool is_dict; // or a set
+    bool skips_comments; // they count in a list of values, but not here
 } List;
+
+static bool is_spread(const Text *t, const Item *item)
+{
+    return text_at(t, item->all.from) == '*' && text_at(t, item->all.from + 1) == '*';
+}
+
+// A set holds something that has no key.
+static bool is_set(Items items)
+{
+    const Text *t = &items.reader->doc->text;
+    Item item;
+    while (next_item(&items, &item))
+        if (part_at(items.reader, item.all.from) != IN_COMMENT)
+            return item.divider < 0 && !is_spread(t, &item);
+    return false;
+}
 
 static bool open_list(Reader *reader, Span pair, int kind, List *list)
 {
@@ -303,11 +349,12 @@ static bool open_list(Reader *reader, Span pair, int kind, List *list)
         return false;
     bool python = is_python(reader->doc);
     *list = (List){
-        .items = {reader, pair.from + 1, pair.to, false},
+        .items = items_in(reader, pair),
         .kind = kind,
         .is_enum = !python && highlight_bracket_use(reader->doc, pair.from) == ENUM_BODY,
         .is_dict = python && text_at(&reader->doc->text, pair.from) == '{',
     };
+    list->skips_comments = list->is_enum || (list->is_dict && !is_set(list->items));
     return true;
 }
 
@@ -317,8 +364,8 @@ static bool next_in_list(List *list, Item *item)
     while (next_item(&list->items, item)) {
         if (list->kind == 'a' && item->comma >= 0)
             item->all.to = item->comma + 1;
-        bool is_spread = list->is_dict && text_at(t, item->all.from) == '*' && text_at(t, item->all.from + 1) == '*';
-        if (!is_spread)
+        bool is_none = (list->is_dict && is_spread(t, item)) || (list->skips_comments && part_at(list->items.reader, item->all.from) == IN_COMMENT);
+        if (!is_none)
             return true;
     }
     return false;

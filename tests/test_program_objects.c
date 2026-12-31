@@ -5,6 +5,7 @@
 
 #include "buffers.h"
 #include "splits.h"
+#include "failing.h"
 #include "typing.h"
 
 static void functions_of_c(void)
@@ -96,6 +97,20 @@ static void entries(void)
     check_c("enum e { #[A|]#A, B };\n", "mie", "enum e { #[AA|]#, B };\n");
     check_python("x = {\"a\": [1, #[2|]#], \"b\": 3}\n", "mie", "x = {\"a\": #[[1, 2]|]#, \"b\": 3}\n");
     check_python("x = {\"#[a|]#\": [1, 2], \"b\": 3}\n", "mae", "x = {#[\"a\": [1, 2]|]#, \"b\": 3}\n");
+    // A comment is one in a list of values, but not in an enum or a dict.
+    check_c("#[e|]#num e {\n  A, // first\n  B, // second\n  C\n};\n", "2]e", "enum e {\n  A, // first\n  #[B|]#, // second\n  C\n};\n");
+    check_c("enum e { A = 1 /#[*|]# x */, B };\n", "mae", "enum e { A = 1 /#[*|]# x */, B };\n");
+    check_c("#[i|]#nt a[] = { 1, // x\n 2 };\n", "2]e", "int a[] = { 1, #[// x|]#\n 2 };\n");
+    check_python("#[x|]# = {\n  \"a\": 1,  # one\n  \"b\": 2,\n}\n", "2]e", "x = {\n  \"a\": 1,  # one\n  #[\"b\": 2|]#,\n}\n");
+    check_python("#[x|]# = {\n  **a,\n  # one\n}\n", "]e", "#[x|]# = {\n  **a,\n  # one\n}\n");
+    check_python("#[x|]# = {1, # x\n 2}\n", "2]e", "x = {1, #[# x|]#\n 2}\n");
+    // Preprocessor lines stand between them.
+    check_c("#[i|]#nt a[] = {\n  1,\n#ifdef X\n  2,\n#endif\n  3\n};\n", "2]e", "int a[] = {\n  1,\n#ifdef X\n  #[2|]#,\n#endif\n  3\n};\n");
+    check_c("int a[] = {\n  1\n#ifdef X\n  , #[2|]#\n#endif\n};\n", "[e]e", "int a[] = {\n  1\n#ifdef X\n  , #[2|]#\n#endif\n};\n");
+    check_c("f(a,\n#define Y \\\n 1\n  #[b|]#,\n#endif\n  c);\n", "maa", "f(a,\n#define Y \\\n 1\n  #[b,|]#\n#endif\n  c);\n");
+    // After a type in brackets.
+    check_c("#[i|]#nt f(void)\n{\n  a = (P){ 1, 2 };\n  return (P){ 3 };\n}\n", "3]e", "int f(void)\n{\n  a = (P){ 1, 2 };\n  return (P){ #[3|]# };\n}\n");
+    check_c("g((P){ 1, #[2|]# });\n", "mae", "g((P){ 1, #[2|]# });\n");
     // No lists: x[1], (a), [a for a in b], {**c}, f"{a}" and what is assigned to.
     check_python("#[;|]#x[1, 2]; (a); [a for a in b]; {**c}; f\"{a}\"; (d,)\n", "]e", ";x[1, 2]; (a); [a for a in b]; {**c}; f\"{a}\"; (#[d|]#,)\n");
     check_python("#[;|]#\n[a, b] = {x: 1 for x in y}\n", "]e", ";\n[a, b] = {#[x: 1|]# for x in y}\n");
@@ -107,6 +122,8 @@ static void comments(void)
     check_c("// a\n\n// #[b|]#\n// c\nx;\n", "mac", "#[// a\n\n// b|]#\n// c\nx;\n");
     check_c("x /* a\n#[\n|]# b */ y;\n", "mac", "x #[/* a\n\n b */|]# y;\n");
     check_c("#[x|]# \"//\" / 2; /* a */ // b\ny;\n", "]c", "x \"//\" / 2; #[/* a */ // b|]#\ny;\n");
+    check_c("/* a\n b\n #[c|]# */ x;\n", "mac", "#[/* a\n b\n c */|]# x;\n");
+    check_c("/* a\n b\n #[c|]# */ x;\n", "mic", "#[/* a\n b\n c */|]# x;\n");
     check_c("x; // a\n// b\n#[y|]#;\n", "[c", "x; #[|// a\n// b]#\ny;\n");
     check_c("x; #[/|]#/ a\n// b\ny; // c\n", "]c", "x; // a\n// b\ny; #[// c|]#\n");
     // Those below a block of Python are apart from those in it.
@@ -139,6 +156,26 @@ static void going_there(void)
     press("]a");
     check_text(buf_string(&ed.status), "Syntax-tree is not available in current buffer");
     close_editor();
+}
+
+// Esc comes at any moment of the search.
+static void stopped_halfway(void)
+{
+    static const char text[] = "#[;|]#\nint f(void)\n{\n  if (a) {\n    b;\n  }\n}\n";
+    int stopped = 0;
+    for (long after = 1; after < 40; after++) {
+        open_marked(text);
+        document_set_language(ed.view->doc, &language_c);
+        platform_escape_after = after;
+        press("]f");
+        bool was_stopped = platform_escape_waits;
+        platform_escape_waits = false;
+        platform_escape_after = 0;
+        check_text(marked_text(), was_stopped ? text : ";\n#[int f(void)\n{\n  if (a) {\n    b;\n  }\n}|]#\n");
+        stopped += was_stopped;
+        close_editor();
+    }
+    check(stopped > 3 && stopped < 39);
 }
 
 // Something odd at every place must not go outside the text.
@@ -181,5 +218,6 @@ void tests(void)
     entries();
     comments();
     going_there();
+    stopped_halfway();
     anywhere_in_broken_programs();
 }

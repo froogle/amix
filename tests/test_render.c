@@ -509,6 +509,13 @@ static void labels_on_words(void)
     press("<esc>");
     check_screen_row(0, "   1 one a (two)");
     stop();
+    // Only in the split that has the keyboard.
+    start("one two\n", 81, 6);
+    press("<C-w>vgw");
+    const char *top = screen(), *first = strstr(top, "aa");
+    check(first && first < strchr(top, '\n'));
+    check(first && !strstr(first + 1, "aa"));
+    stop();
 }
 
 void tests(void)

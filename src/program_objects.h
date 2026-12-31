@@ -33,6 +33,8 @@ bool next_pair_out(Document *doc, long *from, Span *pair);
 Span c_object_round(Document *doc, long pos, int kind, bool around);
 Span c_object_after(Document *doc, long pos, int kind);
 Span c_object_before(Document *doc, long pos, int kind);
+// Whether this line belongs to a preprocessor directive.
+bool is_directive_line(Reader *reader, long line);
 // Whether this { is that of a lambda's body.
 bool is_lambda_body(Reader *reader, long open);
 // Quick to see: whether this { follows a ) as that of an if or a function does,
@@ -43,8 +45,15 @@ bool holds_statements(Reader *reader, long open);
 
 Span python_object_round(Document *doc, long pos, int kind, bool around);
 Span python_object_after(Document *doc, long pos, int kind);
+// How deep the statements are round a run of comments. They are the same for
+// all of these, and take a while to find in a long one.
+typedef struct {
+    bool is_known;
+    int before, after; // -1 when there is none
+} Surroundings;
+
 // Whether two comments with nothing between them are in the same block.
-bool python_comments_go_together(Document *doc, long line, long next_line);
+bool python_comments_go_together(Document *doc, long line, long next_line, Surroundings *round);
 Span python_object_before(Document *doc, long pos, int kind);
 
 #endif
