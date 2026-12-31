@@ -124,7 +124,7 @@ window-tests: build/amiga/amix build/amiga/tests/drive build/amiga/tests/helper
 lha: dist/amix.lha
 
 # Everything in one drawer. The old header is the one that every LhA reads.
-dist/amix.lha: build/amiga/amix $(wildcard package/*)
+dist/amix.lha: build/amiga/amix LICENSE $(wildcard package/*)
 	@mkdir -p $(@D)
 	rm -rf build/amix $@
 	mkdir build/amix

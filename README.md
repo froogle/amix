@@ -28,7 +28,7 @@ amix is tested on an emulated A1200 with 3.1 and with 3.2, and on an emulated A6
 
 ## Install
 
-There is no ready-made archive to download yet: [build](#build) `amix.lha` first. Copy it to the Amiga, to its hard disk or, with 2 MB or more, to `RAM:`. In a Shell, go to the drawer it is in with `cd`, and type:
+Download [amix.lha](https://github.com/froogle/amix/releases/latest/download/amix.lha), or [build](#build) it. Copy it to the Amiga, to its hard disk or, with 2 MB or more, to `RAM:`. In a Shell, go to the drawer it is in with `cd`, and type:
 
 ```
 lha x amix.lha

@@ -30,3 +30,5 @@ Start it with  amix  or  amix <file>  and type  :tutor  to learn the keys.
 The guide has the rest:  SYS:Utilities/MultiView HELP:amix.guide
 
 To remove amix, delete those three and the drawer ENVARC:amix.
+
+Copyright 2026 Pete Wright. Under the Apache License 2.0: see LICENSE.
