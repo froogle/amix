@@ -1,0 +1,62 @@
+// The text of one file: a run of bytes and a table of where its lines start.
+//
+// Both are gap buffers. A line that starts after the gap is held as its
+// distance from the end of the text, so typing never has to renumber the
+// lines below it.
+//
+// CR+LF counts as one character: text_next and text_prev step over both bytes.
+#ifndef TEXT_H
+#define TEXT_H
+
+#include <stdbool.h>
+
+// The highlighter's state at the start of a line is kept with the line.
+#define STATE_UNKNOWN 0xffff
+
+typedef struct {
+    long start;
+    unsigned short state;
+} Line;
+
+typedef struct {
+    char *bytes;
+    long cap, gap, gap_len;
+    Line *lines;
+    long line_cap, line_gap, line_gap_len;
+    // The last column worked out, so that very long lines aren't counted again.
+    long column_pos, column;
+    int column_tab;
+} Text;
+
+bool text_init(Text *t, const char *data, long len);
+void text_free(Text *t);
+
+long text_len(const Text *t);
+// Always at least 1: a file that ends in a newline has an empty last line.
+long text_line_count(const Text *t);
+// The byte at pos, or -1 outside the text.
+int text_at(const Text *t, long pos);
+void text_copy(const Text *t, long pos, long len, char *to);
+// The bytes from pos up to the gap or the end, without copying.
+const char *text_run(const Text *t, long pos, long *len);
+
+long text_next(const Text *t, long pos);
+long text_prev(const Text *t, long pos);
+
+long text_line_of(const Text *t, long pos);
+long text_line_start(const Text *t, long line);
+// Where the line's ending begins: the CR or LF, or the end of the text.
+long text_line_end(const Text *t, long line);
+// Screen column of pos, counting tabs.
+long text_column(Text *t, long pos, int tab_width);
+
+int text_state(const Text *t, long line);
+void text_set_state(Text *t, long line, int state);
+
+// Room for a coming change. After it says yes, text_replace can't fail.
+bool text_reserve(Text *t, long extra_bytes, long extra_lines);
+void text_replace(Text *t, long pos, long old_len, const char *new_text, long new_len);
+
+long count_newlines(const char *data, long len);
+
+#endif

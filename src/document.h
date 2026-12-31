@@ -1,0 +1,101 @@
+// One open file: its text, its undo history, and the views showing it.
+//
+// All changes go through document_change. It records undo and carries every
+// view's selection, scroll position and jumps along. It either does all of
+// that or, when memory is short, none of it.
+#ifndef DOCUMENT_H
+#define DOCUMENT_H
+
+#include "memory.h"
+#include "selection.h"
+#include "text.h"
+
+// ---- A list of edits, in the order they come in the text, none overlapping.
+
+typedef struct {
+    long start, end;       // the text to take out
+    long new_at, new_len;  // the text to put in, inside `inserted`
+} Edit;
+
+typedef struct {
+    Edit *edits;
+    long count, cap;
+    Buf inserted;
+    bool failed;
+} EditList;
+
+void edit_add(EditList *list, long start, long end, const char *new_text, long new_len);
+void edit_free(EditList *list);
+
+// ---- History: a tree of revisions, so nothing undone is lost.
+
+typedef struct {
+    long id;
+    long parent;    // index of the revision this one was made from; -1 for the first
+    long redo;      // index of the child that redo goes to, or -1
+    Buf steps;      // each change made since the parent, one after another
+    long last_step; // where the last of them begins
+    Selection before, after;
+} Revision;
+
+typedef struct {
+    Revision *revisions;
+    long count, cap;
+    long current;
+    long next_id;
+    bool pending;   // changes have been made that aren't a finished revision yet
+    Revision open;  // where those changes collect
+    long bytes;     // held by all revisions
+    long max_bytes;
+} History;
+
+// ---- A view: one window onto a document.
+
+#define MAX_JUMPS 30
+
+typedef struct Document Document;
+
+typedef struct View {
+    Document *doc;
+    struct View *next_on_doc;
+    Selection selection;
+    long top;      // text position of the first row on screen
+    long left;     // first column on screen, when lines don't wrap
+    int x, y, width, height;
+    Range jumps[MAX_JUMPS];
+    int jump_count, jump_at;
+} View;
+
+struct Document {
+    Text text;
+    History history;
+    long saved_id;       // the revision that is on disk
+    View *views;
+    long last_change;    // where the latest edit was, for goto-last-change
+    // Called after lines first..last were rewritten, for the highlighter.
+    void (*on_change)(Document *doc, long first_line, long last_line);
+};
+
+bool document_init(Document *doc, const char *data, long len);
+void document_free(Document *doc);
+
+bool view_attach(View *view, Document *doc);
+void view_detach(View *view);
+void view_free(View *view);
+
+// Make the edits. `after` becomes the view's selection (its contents are
+// taken over); with NULL the selection moves with the text.
+bool document_change(View *view, const EditList *list, Selection *after);
+// End the current undo step.
+void document_commit(View *view);
+bool document_is_modified(const Document *doc);
+void document_mark_saved(Document *doc);
+
+// These say false when there is nowhere to go, or no memory to go there.
+bool document_undo(View *view);
+bool document_redo(View *view);
+// Step through every revision in the order they were made.
+bool document_earlier(View *view, long steps);
+bool document_later(View *view, long steps);
+
+#endif

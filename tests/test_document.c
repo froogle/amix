@@ -1,0 +1,288 @@
+// Text, edits and undo.
+#include <stdlib.h>
+#include <string.h>
+
+#include "document.h"
+#include "harness.h"
+
+static Document doc;
+static View view;
+
+static void open_text(const char *text)
+{
+    memset(&view, 0, sizeof view);
+    check(document_init(&doc, text, strlen(text)));
+    check(view_attach(&view, &doc));
+}
+
+static void close_text(void)
+{
+    view_detach(&view);
+    document_free(&doc);
+}
+
+static const char *all_text(void)
+{
+    static char text[4096];
+    long len = text_len(&doc.text);
+    text_copy(&doc.text, 0, len, text);
+    text[len] = '\0';
+    return text;
+}
+
+static bool replace(long start, long end, const char *with)
+{
+    EditList list = {0};
+    edit_add(&list, start, end, with, strlen(with));
+    bool ok = document_change(&view, &list, NULL);
+    edit_free(&list);
+    return ok;
+}
+
+static void replace_step(long start, long end, const char *with)
+{
+    check(replace(start, end, with));
+    document_commit(&view);
+}
+
+static void lines_are_found(void)
+{
+    open_text("");
+    check(text_line_count(&doc.text) == 1);
+    check(text_line_end(&doc.text, 0) == 0);
+    close_text();
+
+    open_text("ab\r\ncd\n\nlast");
+    Text *t = &doc.text;
+    check(text_line_count(t) == 4);
+    check(text_line_start(t, 1) == 4 && text_line_end(t, 0) == 2);
+    check(text_line_start(t, 2) == 7 && text_line_end(t, 2) == 7);
+    check(text_line_of(t, 6) == 1 && text_line_of(t, 7) == 2 && text_line_of(t, 12) == 3);
+    check(text_next(t, 2) == 4 && text_prev(t, 4) == 2);
+    close_text();
+}
+
+static void many_edits_are_one_step(void)
+{
+    open_text("one two three");
+    EditList list = {0};
+    edit_add(&list, 0, 3, "1", 1);
+    edit_add(&list, 4, 7, "second", 6);
+    edit_add(&list, 13, 13, "!\n", 2);
+    check(document_change(&view, &list, NULL));
+    edit_free(&list);
+    check_text(all_text(), "1 second three!\n");
+    check(document_undo(&view));
+    check_text(all_text(), "one two three");
+    check(!document_undo(&view));
+    check(document_redo(&view));
+    check_text(all_text(), "1 second three!\n");
+    check(!document_redo(&view));
+    close_text();
+}
+
+static void undo_keeps_other_branches(void)
+{
+    open_text("");
+    replace_step(0, 0, "a");
+    replace_step(1, 1, "b");
+    check(document_undo(&view));
+    replace_step(1, 1, "c");
+    check_text(all_text(), "ac");
+    check(document_earlier(&view, 1));
+    check_text(all_text(), "ab");
+    check(document_later(&view, 1));
+    check_text(all_text(), "ac");
+    check(document_earlier(&view, 99));
+    check_text(all_text(), "");
+    check(document_redo(&view) && document_redo(&view));
+    check_text(all_text(), "ac");
+    close_text();
+}
+
+static void undo_restores_the_selection(void)
+{
+    open_text("one two");
+    view.selection.ranges[0] = range_make(7, 4);
+    replace_step(4, 7, "");
+    check(document_undo(&view));
+    check(view.selection.ranges[0].anchor == 7 && view.selection.ranges[0].head == 4);
+    close_text();
+}
+
+static void other_views_move_with_the_text(void)
+{
+    open_text("one\ntwo\nthree\n");
+    View other = {0};
+    check(view_attach(&other, &doc));
+    other.selection.ranges[0] = range_make(4, 7);
+    other.top = 8;
+    replace_step(0, 0, "zero\n");
+    check(other.selection.ranges[0].anchor == 9 && other.selection.ranges[0].head == 12);
+    check(other.top == 13);
+    view_detach(&other);
+    close_text();
+}
+
+static void modified_follows_undo(void)
+{
+    open_text("a");
+    check(!document_is_modified(&doc));
+    check(replace(0, 0, "b"));
+    check(document_is_modified(&doc));
+    document_commit(&view);
+    document_mark_saved(&doc);
+    check(!document_is_modified(&doc));
+    check(document_undo(&view));
+    check(document_is_modified(&doc));
+    check(document_redo(&view));
+    check(!document_is_modified(&doc));
+    close_text();
+}
+
+static void history_stays_under_its_cap(void)
+{
+    open_text("");
+    doc.history.max_bytes = 8000;
+    document_mark_saved(&doc);
+    for (int i = 0; i < 200; i++)
+        replace_step(0, 0, "x");
+    check(doc.history.bytes <= 8000);
+    // Undo as far as it goes, then branch: everything newer must go first.
+    while (document_undo(&view)) {
+    }
+    long oldest = text_len(&doc.text);
+    check(oldest > 0);
+    for (int i = 0; i < 200; i++)
+        replace_step(0, 0, "y");
+    check(doc.history.bytes <= 8000);
+    check(document_is_modified(&doc));
+    check(document_undo(&view));
+    check(text_len(&doc.text) == oldest + 199);
+
+    // A change bigger than the cap can still be undone.
+    char big[4000];
+    memset(big, 'z', sizeof big - 1);
+    big[sizeof big - 1] = '\0';
+    doc.history.max_bytes = 1000;
+    replace_step(0, 0, big);
+    check(document_undo(&view));
+    check(text_len(&doc.text) == oldest + 199);
+    close_text();
+}
+
+// ---- Random edits against a plain array
+
+typedef struct {
+    char text[3000];
+} Model;
+
+static void check_lines(void)
+{
+    const char *text = all_text();
+    long line = 0;
+    bool right = true;
+    for (long i = 0; text[i]; i++) {
+        right = right && text_line_of(&doc.text, i) == line;
+        if (text[i] == '\n')
+            right = right && text_line_start(&doc.text, ++line) == i + 1;
+    }
+    check(right && text_line_count(&doc.text) == line + 1);
+}
+
+static void model_edit(Model *m, const EditList *list)
+{
+    Model next = {""};
+    long from = 0;
+    for (long i = 0; i < list->count; i++) {
+        const Edit *e = &list->edits[i];
+        strncat(next.text, m->text + from, e->start - from);
+        if (e->new_len > 0)
+            strncat(next.text, list->inserted.data + e->new_at, e->new_len);
+        from = e->end;
+    }
+    strcat(next.text, m->text + from);
+    *m = next;
+}
+
+static void random_edits(EditList *list, long len)
+{
+    static const char *const pieces[] = {"", "x", "\n", "\r\n", "word\nand\nmore", "long enough to matter"};
+    long at = 0;
+    for (long i = pick(4) + 1; i > 0 && at <= len; i--) {
+        long start = at + pick(len - at + 1);
+        long end = start + pick(len - start + 1) / 3;
+        const char *with = pieces[len > 1500 ? 0 : pick(6)];
+        edit_add(list, start, end, with, strlen(with));
+        at = end + 1;
+    }
+}
+
+static void random_edits_match_a_plain_array(void)
+{
+    static Model past[61];
+    open_text("start\nhere\n");
+    strcpy(past[0].text, "start\nhere\n");
+    for (int i = 1; i <= 60; i++) {
+        EditList list = {0};
+        random_edits(&list, text_len(&doc.text));
+        past[i] = past[i - 1];
+        model_edit(&past[i], &list);
+        check(document_change(&view, &list, NULL));
+        document_commit(&view);
+        edit_free(&list);
+        check_text(all_text(), past[i].text);
+        check_lines();
+    }
+    for (int i = 59; i >= 0; i--) {
+        check(document_undo(&view));
+        check_text(all_text(), past[i].text);
+        check_lines();
+    }
+    check(document_later(&view, 60));
+    check_text(all_text(), past[60].text);
+    close_text();
+}
+
+static void failed_memory_changes_nothing(void)
+{
+    char long_text[600];
+    memset(long_text, '\n', sizeof long_text - 1);
+    long_text[sizeof long_text - 1] = '\0';
+    bool ever_worked = false;
+    for (long nth = 1; nth < 12; nth++) {
+        open_text("one\ntwo\n");
+        replace_step(0, 0, "zero ");
+        check(document_undo(&view));
+
+        EditList list = {0};
+        edit_add(&list, 3, 3, long_text, strlen(long_text));
+        mem_fail_at = nth;
+        bool ok = document_change(&view, &list, NULL);
+        mem_fail_at = 0;
+        edit_free(&list);
+        ever_worked = ever_worked || ok;
+        if (!ok) {
+            check_text(all_text(), "one\ntwo\n");
+            check(text_line_count(&doc.text) == 3);
+            check(!document_is_modified(&doc));
+            check(document_redo(&view));
+            check_text(all_text(), "zero one\ntwo\n");
+        }
+        close_text();
+    }
+    check(ever_worked);
+}
+
+void tests(void)
+{
+    lines_are_found();
+    many_edits_are_one_step();
+    undo_keeps_other_branches();
+    undo_restores_the_selection();
+    other_views_move_with_the_text();
+    modified_follows_undo();
+    history_stays_under_its_cap();
+    random_edits_match_a_plain_array();
+    failed_memory_changes_nothing();
+}
