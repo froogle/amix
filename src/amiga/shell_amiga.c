@@ -138,12 +138,15 @@ static bool read_output(Buf *text)
     if (!file)
         return failed_with(IoErr());
     long got;
-    while ((got = Read(file, chunk, sizeof chunk)) > 0 && text->len < MOST_OUTPUT)
+    while ((got = Read(file, chunk, sizeof chunk)) > 0 && text->len <= MOST_OUTPUT)
         buf_add(text, chunk, got);
     LONG error = IoErr();
     Close(file);
     if (text->failed)
         return failed_with(ERROR_NO_FREE_STORE);
+    // It may have ended before anyone saw how much it was.
+    if (text->len > MOST_OUTPUT)
+        return failed_because("it said more than amix can take");
     return got >= 0 || failed_with(error);
 }
 

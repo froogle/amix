@@ -243,12 +243,14 @@ bool platform_run(const char *command, const char *input, long len, RunResult *r
     }
     char chunk[512];
     rewind(out);
-    for (long got; (got = fread(chunk, 1, sizeof chunk, out)) > 0 && result->output.len < MOST_OUTPUT;)
+    for (long got; (got = fread(chunk, 1, sizeof chunk, out)) > 0 && result->output.len <= MOST_OUTPUT;)
         buf_add(&result->output, chunk, got);
     fclose(in);
     fclose(out);
     result->status = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
     result->failed = result->status != 0;
+    if (!why && result->output.len > MOST_OUTPUT)
+        why = "it said more than amix can take";
     if (why)
         return failed(why);
     return !result->output.failed || failed("Out of memory");

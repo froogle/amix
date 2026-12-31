@@ -517,11 +517,10 @@ static void draw_output(Grid *grid)
     draw_box(grid, 0, top, right, bottom);
     const char *text = output.text.data + output.at, *end = output.text.data + output.text.len;
     for (int row = 0; row < rows; row++) {
-        int x = 2;
-        for (; text < end && *text != '\n'; text++)
-            if (x < right - 1)
-                put(grid, x++, top + 1 + row, (unsigned char)*text, box_text_style());
-        text++;
+        const char *line_end = memchr(text, '\n', end - text);
+        for (int x = 2; x < right - 1 && text < end && *text != '\n'; text++)
+            put(grid, x++, top + 1 + row, (unsigned char)*text, box_text_style());
+        text = line_end ? line_end + 1 : end;
     }
     if (!is_whole) {
         char lines[40];

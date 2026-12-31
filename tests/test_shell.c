@@ -93,9 +93,11 @@ static void going_wrong(void)
 {
     // The first one works, and yet nothing changes.
     open_marked("#[one|]# #(two|)#\n");
-    run("|H fail<ret>");
+    run("|H fail-on-two<ret>");
     check_text(marked_text(), "#[one|]# #(two|)#\n");
     check_text(status(), "Shell command failed: status 20");
+    run("<esc>|H fail<ret>");
+    check_text(marked_text(), "#[one|]# #(two|)#\n");
     check(output_is_open());
     check(strncmp(buf_string(&output.text), "line 3: a mistake\n", 18) == 0);
     run("<esc>!H fail<ret>");
@@ -115,6 +117,10 @@ static void going_wrong(void)
     check_text(marked_text(), "#[one|]# two\n");
     run("<esc>|H flood<ret>");
     check_text(status(), "Shell command: stopped, as it said more than amix can take");
+    check_text(marked_text(), "#[one|]# two\n");
+    // It may have ended before anyone looked how much it said.
+    run("<esc>|H much<ret>");
+    check(ed.status_is_error && strstr(status(), "it said more than amix can take"));
     check_text(marked_text(), "#[one|]# two\n");
     run("<esc>|H upper<ret>");
     check_text(marked_text(), "#[ONE|]# two\n");

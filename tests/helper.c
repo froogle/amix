@@ -54,6 +54,12 @@ int main(int argc, char **argv)
     else if (strcmp(task, "fail") == 0) {
         printf("line 3: a mistake\n");
         return 20;
+    } else if (strcmp(task, "fail-on-two") == 0) {
+        printf("fine\n");
+        return getchar() == 't' ? 20 : 0;
+    } else if (strcmp(task, "much") == 0) {
+        for (int i = 0; i < 6000; i++)
+            printf("a lot of text all at once, and then it is done\n");
     } else if (strcmp(task, "has-o") == 0) {
         for (int c; (c = getchar()) != EOF;)
             if (c == 'o')
