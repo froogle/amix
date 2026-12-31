@@ -10,6 +10,7 @@ const Language language_cpp = {
     "//", {"///", "//!"}, 2, 2, "{([", highlight_cpp, false};
 const Language language_python = {
     "python", "py pyi py3 pyw ptl rpy cpy ipy pyt", "#", {0}, 4, 4, "{([:", highlight_python, true};
+const Language language_m68k = {"m68k", "s asm i", ";", {"*"}, 8, 0, "", highlight_m68k, true};
 
 typedef int Compare(const char *a, const char *b, size_t len);
 
@@ -31,7 +32,7 @@ static bool has_ending(const char *path, const char *endings, Compare *compare)
     return false;
 }
 
-static const Language *const all[] = {&language_c, &language_cpp, &language_python, &language_text};
+static const Language *const all[] = {&language_c, &language_cpp, &language_python, &language_m68k, &language_text};
 #define COUNT ((int)(sizeof all / sizeof *all))
 
 const Language *language_for(const char *path)

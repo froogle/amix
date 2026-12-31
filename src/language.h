@@ -27,6 +27,6 @@ const Language *language_named(const char *name);
 // All of them. NULL after the last.
 const Language *language_at(int number);
 
-extern const Language language_text, language_c, language_cpp, language_python;
+extern const Language language_text, language_c, language_cpp, language_python, language_m68k;
 
 #endif

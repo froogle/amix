@@ -1,5 +1,6 @@
-// The colours of C, C++ and Python. compare_colours.py checks many more lines
-// against the real Helix; these are the cases that must keep working.
+// The colours of C, C++, Python and 680x0 assembly. For all but the last,
+// compare_colours.py checks many more lines against the real Helix; these are the
+// cases that must keep working.
 #include <stdlib.h>
 #include <string.h>
 
@@ -282,6 +283,113 @@ static void python_very_long_line(void)
     close_text();
 }
 
+// Helix doesn't know 680x0 assembly. What is a label or a comment here is so to vasm.
+static void m68k_lines(void)
+{
+    check_lines(language_m68k,
+        "* TODO: all",
+        "c 2222c ccc",
+        "start:  MOVE.L  #$fF,D0     ; it's all",
+        "LLLLL,  ffffTT  =nnn,NN     c cccc ccc",
+        "        movem.l d0-d7/a0-A6,-(sp)  saved",
+        "        fffffTT NN=NN=NN=NN,=(NN(  ccccc",
+        "        lea     table(pc,d1.w*4),a0",
+        "        fff     vvvvv(NN,NNTT=n(,NN",
+        "        dbra    d0, .loop",
+        "        gggg    NN, LLLLL",
+        "        fbngt.x a, b, c",
+        "        gggggTT v, v, v",
+        "        rts     to who called",
+        "        rrr     cc ccc cccccc",
+        "        ; alone",
+        "        c ccccc",
+        "        * alone",
+        "        c ccccc",
+        "        jsr     _LVOOpen(a6) * opens",
+        "        ggg     vvvvvvvv(NN( c ccccc",
+        "        trapgt.w #2",
+        "        gggggg" "TT =n",
+        "end     bra.s   *+4;x",
+        "LLL     gggTT   ==ncc");
+}
+
+static void m68k_names(void)
+{
+    check_lines(language_m68k,
+        ".loop\\@  subq.b #1,MAX(a0)",
+        "LLLLLpp  ffffTT =n,CCC(NN(",
+        "1$      beq.w  1$",
+        "LL      gggTT  LL",
+        "  here:: nop",
+        "  LLLL,, fff",
+        "SIZE    equ    12 bytes",
+        "CCCC    ###    nn ccccc",
+        "size=OLD+1 more",
+        "CCCC=CCC=n cccc",
+        "size    equ    (OLD + 1) more",
+        "CCCC    ###    (CCC = n( cccc",
+        "field   rs.w   1",
+        "CCCCC   ##TT   n",
+        "copy    macro  from,to",
+        "FFFF    #####  ccccccc",
+        "        macro  copy",
+        "        #####  FFFF",
+        "        move.\\0 \\1,x\\2 \\3",
+        "        ffffTTT pp,vpp cc",
+        "        b\\1.s  d8",
+        "        FppTT  vv",
+        "        endm",
+        "        ####",
+        "        copy   a,b",
+        "        FFFF   v,v",
+        "        bsr    main.loop",
+        "        ggg    vvvvLLLLL",
+        "        move.w main.w,main.word",
+        "        ffffTT vvvvTT,vvvvLLLLL");
+}
+
+static void m68k_directives(void)
+{
+    check_lines(language_m68k,
+        "        ifnd   A_I",
+        "        iiii   CCC",
+        "        include exec/types.i  all",
+        "        IIIIIII \"\"\"\"\"\"\"\"\"\"\"\"  ccc",
+        "        incbin \"a b\",4",
+        "        IIIIII \"\" \"\",n",
+        "        else   not",
+        "        iiii   ccc",
+        "        rept   4",
+        "        llll   n",
+        "        endc",
+        "        iiii",
+        "        section text,code",
+        "        ####### vvvv,vvvv",
+        "        dc.b   'it''s \\1;',\"C:\\\",0",
+        "        ##TT   \"\"\"\"\"\" ee\"\",\"\"\"\"\",n",
+        "        dc.l   @17,%101,1.5e3,'never; x",
+        "        ##TT   nnn,nnnn,nnnnn,\"\"\"\"\"\"\" \"",
+        "        print  <a b>,a<b",
+        "        FFFFF  \"\" \"\",v=v");
+}
+
+static void m68k_rem(void)
+{
+    check_lines(language_m68k,
+        "        REM    it goes on",
+        "        ###    cc cccc cc",
+        "  nop",
+        "  ccc",
+        "erem    nop",
+        "cccc    ccc",
+        "  nop",
+        "  fff",
+        "rem     nop", // only a label
+        "LLL     fff",
+        "  nop",
+        "  fff");
+}
+
 // ---- After changes
 
 static void replace(long start, long end, const char *with, long len)
@@ -321,7 +429,7 @@ static void random_changes(const Language *language)
     static const char *const pieces[] = {
         "/*", "*/", "//", "\"", "\\\n", "\n", "\n", "\n", "{", "}", "(", ")", "R\"x(", ")x\"", "#define A", "#if", "int a", ";",
         "struct", "foo", " ", "'", "<", ">", ", ", "*", "::", "return", "= 3", "?", ":", "[", "]",
-        "'''", "f\"{", "}\"", "def f(a):\n", "    ", "lambda b:", "import a", "#",
+        "'''", "f\"{", "}\"", "def f(a):\n", "    ", "lambda b:", "import a", "#", "\n rem\n", "erem\n",
     };
     open_text("", 0, language);
     for (int round = 0; round < 1500; round++) {
@@ -493,9 +601,14 @@ void tests(void)
     python_strings();
     python_unfinished();
     python_very_long_line();
+    m68k_lines();
+    m68k_names();
+    m68k_directives();
+    m68k_rem();
     random_changes(&language_c);
     random_changes(&language_cpp);
     random_changes(&language_python);
+    random_changes(&language_m68k);
     long_text();
     very_long_line();
     deep_brackets();

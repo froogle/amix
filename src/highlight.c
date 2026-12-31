@@ -246,8 +246,12 @@ bool highlight_line_start(Document *doc, long line, LineStart *start)
     if (!has_colours(doc) || text_state(&doc->text, line) == STATE_UNKNOWN)
         return false;
     const LineState *state = state_before(doc, line);
-    bool is_python = doc->language->highlight == highlight_python;
-    *start = is_python ? python_line_start(&state->python) : c_line_start(&state->c);
+    if (doc->language->highlight == highlight_python)
+        *start = python_line_start(&state->python);
+    else if (doc->language->highlight == highlight_m68k)
+        *start = m68k_line_start(&state->m68k);
+    else
+        *start = c_line_start(&state->c);
     return true;
 }
 

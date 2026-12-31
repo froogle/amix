@@ -1,8 +1,9 @@
 amix 1.0 - the Helix editor for AmigaOS 3.x
 
 A text editor with Helix's keys: select first, then act, with as many cursors
-as you like. It colours C, C++ and Python, and opens a window on Workbench.
-It needs AmigaOS 3.0 or later, any processor from the 68000 up, and 1 MB.
+as you like. It colours C, C++, Python and 680x0 assembly, and opens a window
+on Workbench. It needs AmigaOS 3.0 or later, any processor from the 68000 up,
+and 1 MB.
 
 To install it, type in the Shell, in the drawer where amix.lha is (on a hard
 disk, or in RAM: with 2 MB or more):

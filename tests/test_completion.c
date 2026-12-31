@@ -200,7 +200,7 @@ static void entering(void)
 
 static void other_names(void)
 {
-    offers(":lang ", "c|cpp|python|text");
+    offers(":lang ", "c|cpp|m68k|python|text");
     offers(":set soft", "soft-wrap.enable");
     offers(":set line-number ", "");
     offers(":toggle auto", "auto-pairs");
