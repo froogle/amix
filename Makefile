@@ -10,7 +10,7 @@ HOST_FLAGS = $(WARN) -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=a
 CORE    = $(wildcard src/*.c)
 HEADERS = $(wildcard src/*.h tests/*.h)
 TESTS   = $(wildcard tests/test_*.c)
-HOST_OBJ = $(CORE:src/%.c=build/host/%.o) $(patsubst tests/host/%.c,build/host/host_%.o,$(wildcard tests/host/*.c)) build/host/harness.o
+HOST_OBJ = $(CORE:src/%.c=build/host/%.o) $(patsubst tests/host/%.c,build/host/host_%.o,$(wildcard tests/host/*.c)) build/host/harness.o build/host/typing.o
 
 test_binaries = $(patsubst tests/%.c,build/host/%,$(1))
 
@@ -33,7 +33,7 @@ build/host/host_%.o: tests/host/%.c $(HEADERS)
 	@mkdir -p $(@D)
 	$(CC_HOST) $(HOST_FLAGS) -c -o $@ $<
 
-build/host/harness.o: tests/harness.c $(HEADERS)
+build/host/harness.o build/host/typing.o: build/host/%.o: tests/%.c $(HEADERS)
 	@mkdir -p $(@D)
 	$(CC_HOST) $(HOST_FLAGS) -c -o $@ $<
 

@@ -1,0 +1,189 @@
+#include "editor.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "commands.h"
+
+#define MAX_COUNT 100000
+
+Editor ed;
+
+void editor_init(void)
+{
+    memset(&ed, 0, sizeof ed);
+    ed.settings = (Settings){.tab_width = 4, .soft_wrap = false, .scrolloff = 5};
+}
+
+void editor_free(void)
+{
+    buf_free(&ed.status);
+}
+
+static void set_status(bool is_error, const char *format, va_list args)
+{
+    char text[200];
+    vsnprintf(text, sizeof text, format, args);
+    buf_clear(&ed.status);
+    buf_add_string(&ed.status, text);
+    ed.status_is_error = is_error;
+}
+
+void show_status(const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    set_status(false, format, args);
+    va_end(args);
+}
+
+void show_error(const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    set_status(true, format, args);
+    va_end(args);
+}
+
+// ---- For commands
+
+Text *current_text(void)
+{
+    return &ed.view->doc->text;
+}
+
+bool is_extending(void)
+{
+    return ed.mode == MODE_SELECT;
+}
+
+long repeat_count(void)
+{
+    return ed.count > 0 ? ed.count : 1;
+}
+
+Layout view_layout(const View *view)
+{
+    return (Layout){ed.settings.soft_wrap ? view->width : 0, ed.settings.tab_width};
+}
+
+void set_selection(Selection *next)
+{
+    if (next->failed) {
+        show_error(next->count >= MAX_RANGES ? "Too many selections" : "Out of memory");
+        selection_free(next);
+        return;
+    }
+    selection_tidy(next, current_text());
+    selection_free(&ed.view->selection);
+    ed.view->selection = *next;
+}
+
+void map_ranges(Range (*move)(Range r))
+{
+    Selection *selection = &ed.view->selection;
+    for (long i = 0; i < selection->count; i++)
+        selection->ranges[i] = move(selection->ranges[i]);
+    selection_tidy(selection, current_text());
+}
+
+// Rows from the one at `top` down to `row`, giving up after `limit`.
+static int rows_between(const Text *t, Layout layout, Row top, const Row *row, int limit)
+{
+    int count = 0;
+    while (count <= limit && top.start < row->start && row_down(t, layout, &top))
+        count++;
+    return count;
+}
+
+static void scroll_across(View *view, const Row *row, long cursor)
+{
+    if (ed.settings.soft_wrap) {
+        view->left = 0;
+        return;
+    }
+    long column = row_column(&view->doc->text, view_layout(view), row, cursor);
+    long margin = view->width > 12 ? 5 : 0;
+    if (column < view->left + margin)
+        view->left = column > margin ? column - margin : 0;
+    if (column >= view->left + view->width - margin)
+        view->left = column - view->width + margin + 1;
+}
+
+void scroll_to_cursor(View *view)
+{
+    Text *t = &view->doc->text;
+    Layout layout = view_layout(view);
+    long cursor = range_cursor(t, selection_primary(&view->selection));
+    Row row = row_at(t, layout, cursor);
+    Row top = row_at(t, layout, view->top);
+    int most = (view->height - 1) / 2;
+    int margin = ed.settings.scrolloff < most ? ed.settings.scrolloff : most;
+    int lowest = view->height - 1 - margin;
+
+    int distance = top.start <= row.start ? rows_between(t, layout, top, &row, lowest) : -1;
+    if (distance < margin || distance > lowest) {
+        top = row;
+        for (int i = distance < margin ? margin : lowest; i > 0 && row_up(t, layout, &top); i--) {
+        }
+    }
+    view->top = top.start;
+    scroll_across(view, &row, cursor);
+}
+
+// ---- Keys
+
+static const Binding *find_binding(const Keymap *map, int key)
+{
+    for (int i = 0; i < map->count; i++)
+        if (map->bindings[i].key == key)
+            return &map->bindings[i];
+    return NULL;
+}
+
+static bool take_digit(int key)
+{
+    bool digit = key >= '1' && key <= '9';
+    if (!digit && !(key == '0' && ed.count > 0))
+        return false;
+    ed.count = ed.count * 10 + key - '0';
+    if (ed.count > MAX_COUNT)
+        ed.count = MAX_COUNT;
+    return true;
+}
+
+static void normal_key(int key)
+{
+    const Keymap *map = ed.menu ? ed.menu : &normal_keys;
+    if (!ed.menu && take_digit(key))
+        return;
+    ed.menu = NULL;
+    const Binding *binding = find_binding(map, key);
+    if (key == KEY_ESC && map == &normal_keys)
+        exit_select_mode();
+    else if (binding && binding->menu)
+        ed.menu = binding->menu;
+    else if (binding)
+        binding->run();
+    if (!ed.menu && !ed.on_key)
+        ed.count = 0;
+}
+
+void editor_key(int key)
+{
+    buf_clear(&ed.status);
+    if (ed.on_key) {
+        void (*on_key)(int) = ed.on_key;
+        ed.on_key = NULL;
+        if (key != KEY_ESC)
+            on_key(key);
+        if (!ed.on_key)
+            ed.count = 0;
+    } else {
+        normal_key(key);
+    }
+    if (ed.mode != MODE_INSERT)
+        document_commit(ed.view);
+    scroll_to_cursor(ed.view);
+}
