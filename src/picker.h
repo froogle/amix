@@ -33,6 +33,7 @@ typedef struct {
     Place (*place)(const PickerItem *item);
     bool shows_ends; // when a name is too long, its end says most
     bool is_kept;    // it may be opened again without listing all anew
+    bool is_soon_done; // keys that need the list wait until all of it is there
 } PickerKind;
 
 typedef struct {

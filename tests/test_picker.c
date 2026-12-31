@@ -216,6 +216,22 @@ static void letting_go(void)
     }
 }
 
+static void typing_ahead(void)
+{
+    // Keys that come before the list is there, or is back, wait for it.
+    picks("<space>e<end><up><ret>", "b.c");
+    picks("<space>e<end><up><esc><space>'<ret>", "b.c");
+    picks("<space>e<end><up><esc><space>'<esc><space>'<ret>", "b.c");
+    picks("<space>e<end><up><esc><space>'<down><up><ret>", "b.c");
+    start();
+    put_text("b.c", "int a(void)\n{\n}\n\nint b(void)\n{\n}\n");
+    press(":o b.c<ret><space>s");
+    rest();
+    press("<down><esc><space>'<ret>");
+    check_text(marked_text(), "int a(void)\n{\n}\n\n#[|int b(void)]#\n{\n}\n");
+    stop();
+}
+
 static void changing_folder(void)
 {
     // The names stay those of the folder that was listed.
@@ -359,6 +375,17 @@ static void searching_long_files(void)
     strcpy(text + 60000, "mark\nmark\n");
     memcpy(text + 10, "mark", 4);
     finds(text, "mark", "[a.txt:1]|a.txt:2");
+    // While nothing is found, there is nothing to draw.
+    start();
+    put_text("a.txt", text);
+    press("<space>/nosuch");
+    while (editor_wants_ticks())
+        editor_tick();
+    int pieces = 0, drawn = 0;
+    for (; picker_has_work(); pieces++)
+        drawn += picker_work();
+    check(pieces > 20 && drawn == 1);
+    stop();
 }
 
 static void searching_step_by_step(void)
@@ -403,6 +430,17 @@ static void searching_step_by_step(void)
     press("<space>/int<C-v>");
     check_text(document_name(ed.view->doc), "b.c");
     check(ed.view->split->parent->side_by_side);
+    // In the same file too, a pick ends select mode.
+    press(":o a.txt<ret>ggv<space>/four<ret>k");
+    check_text(marked_text(), "one two\nthre#[e|]#\nfour\n");
+    // A link to a disk that isn't there is no reason to ask for it.
+    if (disk_dead_link("sub/link")) {
+        press("<space>/four");
+        rest();
+        check_text(listed(), "[a.txt:3]");
+        press("<esc>");
+        remove("sub/link");
+    }
     // They are found again from another folder.
     press("<space>/four");
     rest();
@@ -457,8 +495,11 @@ static void picking_symbols(void)
     symbols("b.c", "int x;\n", "");
     symbols("sub/c.py", "class A:\n    def b(self):\n        def c():\n            pass\n\ndef d():\n    pass\n", "[class A:]|def b(self):|def c():|def d():");
     start();
-    press("<space>s");
+    press("<space>f<esc><space>s");
     check(!picker.is_open && ed.status_is_error);
+    press("<space>'"); // the last one is still there
+    check(picker.is_open);
+    press("<esc>");
     put_text("b.c", "int a(void)\n{\n}\n\nint b(void)\n{\n}\n");
     press(":o b.c<ret><space>sint b<ret>");
     check_text(marked_text(), "int a(void)\n{\n}\n\n#[|int b(void)]#\n{\n}\n");
@@ -498,6 +539,12 @@ static void picking_jumps(void)
     check_text(marked_text(), "#[one |]#two\nthree\nfour\n");
     press("<C-o>");
     check_text(document_name(ed.view->doc), "b.c");
+    stop();
+    start();
+    press(":o a.txt<ret>w<C-s>gev<space>j<ret>l");
+    check_text(marked_text(), "one #[t|]#wo\nthree\nfour\n");
+    press("<C-o>");
+    check_text(marked_text(), "one two\nthree\n#[f|]#our\n");
     stop();
     // The one that is picked may be the oldest of a full list.
     start();
@@ -758,6 +805,7 @@ void tests(void)
     moving();
     picking();
     letting_go();
+    typing_ahead();
     changing_folder();
     round_in_circles();
     exploring();

@@ -164,7 +164,9 @@ static bool open_file(void)
     buf_add_string(&path, buf_string(&name));
     const Document *doc = buffer_of_file(buf_string(&path));
     has_failed = path.failed;
+    platform_ask_for_disks(false);
     file = doc || path.failed ? NULL : platform_open(buf_string(&path));
+    platform_ask_for_disks(true);
     buf_free(&path);
     lines_before = 0;
     if (doc) {

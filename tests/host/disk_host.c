@@ -63,3 +63,8 @@ bool disk_is_unusual(const char *path)
     struct stat st;
     return stat(path, &st) == 0 && (st.st_mode & 0777) == modes[UNUSUAL];
 }
+
+bool disk_dead_link(const char *link)
+{
+    return symlink("NoSuch:x", link) == 0;
+}

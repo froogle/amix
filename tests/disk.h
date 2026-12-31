@@ -11,6 +11,8 @@ int disk_count_files(const char *path);
 const char *disk_helper(void);
 // Another name for the file or folder `path`. False when this disk has no links.
 bool disk_link(const char *path, const char *link);
+// A link to a disk that nobody has. Making it asks for no disk.
+bool disk_dead_link(const char *link);
 // The folder that holds this one, to put between two parts of a name.
 extern const char disk_up[];
 

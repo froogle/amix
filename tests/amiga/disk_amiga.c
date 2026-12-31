@@ -90,3 +90,8 @@ bool disk_is_unusual(const char *path)
     UnLock(lock);
     return same;
 }
+
+bool disk_dead_link(const char *link)
+{
+    return MakeLink(link, (APTR)"NoSuch:x", LINK_SOFT);
+}

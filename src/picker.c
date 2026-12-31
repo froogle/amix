@@ -163,7 +163,7 @@ static void filter_again(void)
 {
     for (int i = 0; i < WAYS; i++)
         buf_clear(&fits[i]);
-    picker.fitting = picker.chosen = filtered = 0;
+    picker.fitting = picker.chosen = filtered = chosen_before = 0;
     filter_some(FILTERED_WITH_KEY);
     drawn_count = picker.fitting; // as it is drawn after any key
 }
@@ -228,6 +228,8 @@ static void closed(bool entered)
 {
     (void)entered;
     picker.is_open = false;
+    if (chosen_before > 0)
+        picker.chosen = chosen_before; // it never got back there
     preview_drop();
     if (picker.kind->pause)
         picker.kind->pause();
@@ -350,8 +352,9 @@ static bool find_more(void)
     // Drawing takes far longer than this. So it waits until there are more on
     // the page, or twice as many below it.
     bool is_done = !picker_has_work();
-    bool page_grew = picker.fitting > drawn_count && drawn_count < picker_rows();
-    if (!is_done && !page_grew && picker.fitting < 2 * drawn_count)
+    bool has_more = picker.fitting > drawn_count;
+    bool is_worth_it = drawn_count < picker_rows() || picker.fitting >= 2 * drawn_count;
+    if (!is_done && !(has_more && is_worth_it))
         return false;
     drawn_count = picker.fitting;
     return true;
@@ -424,9 +427,28 @@ static void use_chosen(PickedUse use, bool stays_open)
     }
 }
 
+// Keys typed ahead are meant for the list as it will be.
+static void catch_up(void)
+{
+    while ((chosen_before > 0 || picker.kind->is_soon_done) && picker_is_looking() && !platform_escape_is_waiting())
+        find_more();
+    chosen_before = 0;
+}
+
+static bool uses_list(int key)
+{
+    static const int keys[] = {KEY_ENTER, ALT(KEY_ENTER), CTRL('s'), CTRL('v'), KEY_UP, CTRL('p'), KEY_SHIFT | KEY_TAB, KEY_DOWN, CTRL('n'), KEY_TAB,
+        KEY_PAGE_UP, CTRL('u'), KEY_PAGE_DOWN, CTRL('d'), KEY_HOME, KEY_END};
+    for (unsigned i = 0; i < sizeof keys / sizeof *keys; i++)
+        if (key == keys[i])
+            return true;
+    return false;
+}
+
 void picker_key(int key)
 {
-    chosen_before = 0;
+    if (uses_list(key))
+        catch_up();
     switch (key) {
     case KEY_ESC:
     case CTRL('c'):

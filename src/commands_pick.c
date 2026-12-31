@@ -21,6 +21,7 @@ static bool show_picked(Document *doc, PickedUse use)
         return false;
     if (!show_document(doc))
         show_error("Out of memory");
+    exit_select_mode();
     return ed.view->doc == doc;
 }
 
@@ -241,7 +242,7 @@ static void free_explorer(void)
 
 static const PickerKind explorer_kind = {
     .start = start_exploring, .work = explore_more, .pause = stop_exploring, .free = free_explorer, .use = use_explored,
-    .place = place_explored, .shows_ends = true};
+    .place = place_explored, .shows_ends = true, .is_soon_done = true};
 
 void explore_folder(void)
 {
@@ -339,6 +340,8 @@ static void use_hit(const PickerItem *item, PickedUse use)
     Document *doc = buffer_of_file(file);
     if (!doc)
         doc = open_document(file);
+    if (!doc)
+        return;
     save_jump();
     if (!show_picked(doc, use))
         return;
@@ -401,17 +404,24 @@ static void add_on_one_line(Buf *to, const Text *t, long from, long end)
     }
 }
 
+static bool has_symbols(void)
+{
+    if (!is_program(ed.view->doc))
+        show_error("Only programs in C, C++ and Python have symbols");
+    return is_program(ed.view->doc);
+}
+
 static bool start_symbols(void)
 {
+    if (!has_symbols())
+        return false;
     symbols_of = ed.view->doc;
     buf_clear(&heads);
     for (int i = 0; i < SYMBOL_KINDS; i++) {
         coming[i].is_known = false;
         coming[i].after = -1;
     }
-    if (!is_program(symbols_of))
-        show_error("Only programs in C, C++ and Python have symbols");
-    return is_program(symbols_of);
+    return true;
 }
 
 static Span symbol_after(long pos, int kind)
@@ -484,7 +494,7 @@ static void use_symbol(const PickerItem *item, PickedUse use)
 {
     Span head = head_of_item(item);
     save_jump();
-    if (make_room(use))
+    if (show_picked(symbols_of, use))
         select_range(range_make(head.to, head.from));
 }
 
@@ -503,7 +513,8 @@ static const PickerKind symbol_kind = {
 
 void pick_symbol(void)
 {
-    picker_open(&symbol_kind);
+    if (has_symbols()) // or else the last picker stays
+        picker_open(&symbol_kind);
 }
 
 // ---- Jumps of this split, the last one first
@@ -536,10 +547,12 @@ static void use_jump(const PickerItem *item, PickedUse use)
     const Jump *jump = item->what;
     Document *doc = jump->doc;
     Selection selection;
-    // Showing the document may push this jump out of the list.
-    if (!selection_copy(&selection, &jump->selection))
+    if (!selection_copy(&selection, &jump->selection)) {
         show_error("Out of memory");
-    else if (show_picked(doc, use))
+        return;
+    }
+    save_jump(); // which may push the picked one out of the list
+    if (show_picked(doc, use))
         select_in_middle(&selection);
     else
         selection_free(&selection);
