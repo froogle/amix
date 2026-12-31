@@ -1,5 +1,6 @@
 // What the screen shows.
 #include <string.h>
+#include <time.h>
 
 #include "buffers.h"
 #include "render.h"
@@ -87,6 +88,12 @@ static void use_test_colours(void)
     }
 }
 
+static Cell style_at(int x, int y)
+{
+    render(&grid);
+    return grid.cells[y * grid.width + x];
+}
+
 static void a_whole_screen(void)
 {
     start("int a;\n\tb\n", 40, 7);
@@ -107,7 +114,7 @@ static void a_whole_screen(void)
 static void an_empty_file(void)
 {
     start("", 40, 5);
-    check_screen_row(0, "   1");
+    check_screen_row(0, "   ~");
     check_screen_row(1, "");
     stop();
 }
@@ -133,6 +140,13 @@ static void wide_numbers(void)
     check_screen_row(1, " 1000");
     check_screen_row(2, "    ~");
     stop();
+    // The empty line at the end doesn't count.
+    char lines[1000];
+    memset(lines, '\n', 999);
+    lines[999] = '\0';
+    start(lines, 40, 5);
+    check_screen_row(1, "   2");
+    stop();
 }
 
 static void soft_wrapping(void)
@@ -143,6 +157,10 @@ static void soft_wrapping(void)
     check_screen_row(1, "       \xbb that go on");
     check_screen_row(2, "       \xbb and on");
     check_screen_row(3, "   2 next");
+    check(style_at(7, 1).fg == theme.styles[UI_WRAP].fg);
+    // A line that begins above the window still has its number.
+    ed.view->top = 17;
+    check_screen_row(0, "   1   \xbb that go on");
     stop();
 }
 
@@ -152,9 +170,19 @@ static void sideways(void)
     press("gl");
     check_screen_row(0, "   1 567890123456789");
     check_screen_row(1, "   2");
+    press("28h");
+    check_screen_row(0, "   1 67890123456789012345");
     press("gh");
     check_screen_row(0, "   1 01234567890123456789");
     stop();
+}
+
+static clock_t time_to_draw(void)
+{
+    clock_t start = clock();
+    for (int i = 0; i < 100; i++)
+        render(&grid);
+    return clock() - start;
 }
 
 static void a_very_long_line(void)
@@ -167,6 +195,10 @@ static void a_very_long_line(void)
     ed.settings.line_numbers = LINE_NUMBERS_NONE;
     press("gl");
     check_screen_row(0, "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx");
+    // Drawing the end of the line takes no longer than drawing its start.
+    clock_t at_end = time_to_draw();
+    ed.view->left = 0;
+    check(at_end <= time_to_draw() * 20 + CLOCKS_PER_SEC / 10);
     ed.view->left = 399998;
     check_screen_row(0, "xx herexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx");
     stop();
@@ -212,6 +244,31 @@ static void cursor_is_reversed_by_default(void)
     render(&grid);
     Cell cursor = grid.cells[5], beside = grid.cells[6];
     check(cursor.bg == beside.fg && cursor.fg == theme.styles[UI_SELECTION_PRIMARY].bg && cursor.mods == 0);
+    stop();
+}
+
+static void styles_of_each_part(void)
+{
+    start("one\ntwo\nthree", 41, 6);
+    ed.settings.line_numbers = LINE_NUMBERS_RELATIVE;
+    for (int i = 1; i < STYLE_COUNT; i++)
+        theme.styles[i] = (Style){.bg = 20 + i};
+    theme.styles[UI_TEXT].mods = BOLD;
+    press("Cv");
+    check(style_at(5, 0).bg == 20 + UI_CURSOR_SELECT && style_at(5, 1).bg == 20 + UI_CURSOR_PRIMARY_SELECT);
+    press("<esc>i");
+    check(style_at(5, 0).bg == 20 + UI_CURSOR_INSERT && style_at(5, 1).bg == 20 + UI_CURSOR_PRIMARY_INSERT);
+    check(style_at(6, 0).mods == BOLD);
+    press("<esc>");
+    check(style_at(5, 0).bg == 20 + UI_CURSOR && style_at(5, 1).bg == 20 + UI_CURSOR_PRIMARY);
+    check(style_at(3, 1).bg == 20 + UI_LINENR_SELECTED && style_at(3, 2).bg == 20 + UI_LINENR);
+    check_screen_row(4, " NOR  [scratch]            2/2 sels  2:1");
+    press(",<C-w>vjgm");
+    check(style_at(0, 5).bg == 20 + UI_ERROR);
+    check(style_at(0, 4).bg == 20 + UI_STATUSLINE_INACTIVE && style_at(21, 4).bg == 20 + UI_STATUSLINE);
+    // The split without the keyboard has no selections or relative numbers.
+    check(style_at(5, 1).bg == theme.styles[UI_TEXT].bg && style_at(3, 1).bg == 20 + UI_LINENR);
+    check_screen_row(0, "   1 one            |   1 two");
     stop();
 }
 
@@ -261,7 +318,7 @@ static void tiny_windows(void)
         }
     check(grid_resize(&grid, 80, 25));
     editor_resize(80, 25);
-    check_screen_row(0, "   1 some text                         |   1 some text");
+    check_screen_row(0, "   1 some text                          |   1 some text");
     stop();
 }
 
@@ -278,6 +335,7 @@ void tests(void)
     selections();
     cursor_is_reversed_by_default();
     split_screens();
+    styles_of_each_part();
     messages_and_waiting_keys();
     tiny_windows();
 }

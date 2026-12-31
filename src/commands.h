@@ -121,6 +121,8 @@ void swap_right(void);
 void swap_above(void);
 void swap_below(void);
 void transpose(void);
+// End the program, or say what isn't saved.
+void quit_unless_unsaved(void);
 void close_window(void);
 void close_other_windows(void);
 void goto_next_buffer(void);

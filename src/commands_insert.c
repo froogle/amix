@@ -570,6 +570,7 @@ void record_macro(void)
         show_status("Recorded to register [%c]", ed.macro_register);
     else
         show_error("Out of memory");
+    values_free(&macro);
     ed.macro_register = 0;
 }
 

@@ -66,7 +66,7 @@ const char *document_name(const Document *doc)
         return "[scratch]";
     const char *path = doc->path.data;
     long len = ed.folder.len;
-    bool inside = len > 0 && doc->path.len > len + 1 && memcmp(path, ed.folder.data, len) == 0;
+    bool inside = len > 0 && doc->path.len > len && memcmp(path, ed.folder.data, len) == 0;
     if (inside && path[len] == '/')
         return path + len + 1;
     return inside && path[len - 1] == ':' ? path + len : path;

@@ -87,6 +87,7 @@ static void a_big_file(void)
     remove(FOLDER "/big"); // a floppy has no room for both
     put_file(FOLDER "/other", big, sizeof big);
     for (long nth = 1; nth < 8; nth++) {
+        show_status("%s", "");
         mem_fail_at = nth;
         Document *doc = open_document(FOLDER "/other");
         bool failed = mem_fail_at == 0;
@@ -118,19 +119,63 @@ static void one_file_with_three_names(void)
     editor_free();
 }
 
+static void check_cannot_open(const char *path, const char *why, int line)
+{
+    show_status("%s", "");
+    check_that(!open_document(path), "it opened", __FILE__, line);
+    check_that(ed.status_is_error && strstr(buf_string(&ed.status), why), "it says why", __FILE__, line);
+}
+
 static void what_cannot_be_opened(void)
 {
     start();
-    check(!open_document(FOLDER));
-    check(ed.status_is_error && strstr(buf_string(&ed.status), "is a folder"));
-    check(!open_document(FOLDER "/no/such/folder"));
-    check(ed.status_is_error);
+    check_cannot_open(FOLDER, "is a folder", __LINE__);
+    check_cannot_open(FOLDER "/no/such/folder", "", __LINE__);
     put_file(FOLDER "/secret", "x", 1);
-    if (disk_protect(FOLDER "/secret", CANNOT_READ)) {
-        check(!open_document(FOLDER "/secret"));
-        check(ed.status_is_error);
-    }
+    platform_read_fails = true;
+    check_cannot_open(FOLDER "/secret", "made to fail", __LINE__);
+    platform_read_fails = false;
+    if (disk_protect(FOLDER "/secret", CANNOT_READ))
+        check_cannot_open(FOLDER "/secret", "", __LINE__);
     check(ed.documents && !ed.documents->next);
+    editor_free();
+}
+
+static void crlf_files_stay_that_way(void)
+{
+    start();
+    put_file(FOLDER "/dos.txt", "a\r\nb\r\n", 6);
+    open_and_show(FOLDER "/dos.txt");
+    press("onew<esc>");
+    check(save_document(ed.view->doc, NULL, false));
+    check(file_holds(FOLDER "/dos.txt", "a\r\nnew\r\nb\r\n", 11));
+    editor_free();
+}
+
+static void a_folder_is_never_replaced(void)
+{
+    start();
+    disk_empty_folder(FOLDER "/inside");
+    press("ix<esc>");
+    check(!save_document(ed.view->doc, FOLDER "/inside", true));
+    check(strstr(buf_string(&ed.status), "is a folder") != NULL);
+    check(disk_count_files(FOLDER) == 1);
+    remove(FOLDER "/inside");
+    editor_free();
+}
+
+static void no_temporary_name_left(void)
+{
+    start();
+    for (int i = 0; i < 100; i++) {
+        char name[40];
+        snprintf(name, sizeof name, FOLDER "/amix-new-%d", i);
+        put_file(name, "", 0);
+    }
+    press("ix<esc>");
+    check(!save_document(ed.view->doc, FOLDER "/a", false));
+    check_text(buf_string(&ed.status), "Not saved: every name from amix-new-0 to 99 is taken here");
+    disk_empty_folder(FOLDER);
     editor_free();
 }
 
@@ -161,6 +206,9 @@ static void saving_under_another_name(void)
     check(file_holds(FOLDER "/taken", "taken", 5));
     check(save_document(ed.view->doc, FOLDER "/mine.py", false));
     check(ed.view->doc->language == &language_python);
+    // The indent is worked out again, from the text.
+    press("uix<ret>  y<ret>  z<esc>");
+    check(save_document(ed.view->doc, FOLDER "/two.py", false) && ed.view->doc->indent_width == 2);
     Document *taken = open_document(FOLDER "/taken");
     check(taken && !save_document(ed.view->doc, FOLDER "/taken", true));
     editor_free();
@@ -239,7 +287,12 @@ static void indent_is_worked_out(void)
     check_indent("a\n\tb\n\t\tc\n", true, 4);
     check_indent("a\n   b\n\n      c\n", false, 3);
     check_indent("a\n  b\nc\n    d\n", false, 4); // no clear winner
-    check_indent("a\n         b\n", false, 4);
+    check_indent("a\n         b\n", false, 9);
+    check_indent("a\n                b\n", false, 16);
+    check_indent("a\n                 b\n", false, 4);
+    check_indent("a\n\tb\nc\n  d\n", true, 4);        // tabs count double
+    check_indent("a\n b\nc\n d\ne\n  f\ng\n  h\n", false, 2); // single spaces count half
+    check_indent("a\n  b\n\tc\nd\n  e\n", false, 2);   // not a step from spaces to tabs
     check_indent("   \n   \n", false, 4);
 }
 
@@ -261,6 +314,9 @@ void tests(void)
     a_big_file();
     one_file_with_three_names();
     what_cannot_be_opened();
+    crlf_files_stay_that_way();
+    a_folder_is_never_replaced();
+    no_temporary_name_left();
     changed_by_someone_else();
     saving_under_another_name();
     protected_files();

@@ -186,7 +186,7 @@ static void draw_line_number(Grid *grid, const View *view, long line, int y, lon
     bool focused = view == ed.view;
     bool relative = ed.settings.line_numbers == LINE_NUMBERS_RELATIVE && focused && ed.mode != MODE_INSERT;
     int digits = gutter_width(view) - 2;
-    bool past_the_end = line > 0 && text_line_start(t, line) == text_len(t);
+    bool past_the_end = text_line_start(t, line) == text_len(t);
     if (past_the_end)
         snprintf(number, sizeof number, "%*s", digits, "~");
     else if (relative && line != cursor_line)
@@ -206,8 +206,8 @@ static void draw_text(Grid *grid, const View *view)
     long cursor_line = text_line_of(t, range_cursor(t, selection_primary(&view->selection)));
     bool more = true;
     for (int i = 0; i < view->height && more; i++) {
-        bool first_of_line = row.start == text_line_start(t, row.line);
-        if (gutter_width(view) > 0 && first_of_line)
+        bool needs_number = i == 0 || row.start == text_line_start(t, row.line);
+        if (gutter_width(view) > 0 && needs_number)
             draw_line_number(grid, view, row.line, view->y + i, cursor_line);
         draw_row(grid, view, &row, view->y + i, &marks);
         more = row_down(t, layout, &row);

@@ -118,9 +118,10 @@ static void place(Split *split, int x, int y, int width, int height)
         place_view(split);
         return;
     }
-    // Side by side, a column is kept between them for the line.
+    // Side by side, a column is kept between them for the line. What is over
+    // goes to all but the last, as in Helix.
     int count = count_children(split);
-    int each = split->side_by_side ? (width - (count - 1)) / count : height / count;
+    int each = split->side_by_side ? (width - (count - 2)) / count : height / count;
     for (Split *child = split->first; child; child = child->next) {
         if (split->side_by_side) {
             place(child, x, y, child->next ? each : split->x + width - x, height);
@@ -183,6 +184,8 @@ bool show_document(Document *doc)
 
 void focus_split(Split *split)
 {
+    if (split->view == ed.view)
+        return;
     ed.view = split->view;
     ed.mode = MODE_NORMAL;
 }
@@ -261,6 +264,8 @@ static Split *add_split(Split *focus, bool side_by_side)
     view->top = focus->view->top;
     view->left = focus->view->left;
     added->view = view;
+    added->last_doc = focus->last_doc;
+    memcpy(added->modified_docs, focus->modified_docs, sizeof added->modified_docs);
     if (holder) {
         holder->side_by_side = side_by_side;
         holder->x = focus->x;

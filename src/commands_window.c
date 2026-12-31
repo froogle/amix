@@ -109,16 +109,26 @@ void transpose(void)
         transpose_splits(ed.view->split->parent);
 }
 
-static void quit_unless_unsaved(void)
+static void go_to(Document *doc)
+{
+    if (!show_document(doc))
+        show_error("Out of memory");
+}
+
+void quit_unless_unsaved(void)
 {
     int unsaved = 0;
+    Document *first = NULL;
     Buf names = {0};
     for (Document *doc = ed.documents; doc; doc = doc->next) {
         if (!document_is_modified(doc))
             continue;
         buf_printf(&names, "%s%s", unsaved ? ", " : "", document_name(doc));
+        first = first ? first : doc;
         unsaved++;
     }
+    if (unsaved && !document_is_modified(ed.view->doc))
+        go_to(first);
     if (unsaved)
         show_error("%d unsaved buffer%s remaining: %s", unsaved, unsaved == 1 ? "" : "s", buf_string(&names));
     else
@@ -142,12 +152,6 @@ void close_other_windows(void)
 }
 
 // ---- Buffers
-
-static void go_to(Document *doc)
-{
-    if (!show_document(doc))
-        show_error("Out of memory");
-}
 
 void goto_next_buffer(void)
 {

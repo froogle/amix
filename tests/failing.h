@@ -10,5 +10,7 @@
 extern long platform_fail_at;
 // How many in a row fail then.
 extern long platform_fail_count;
+// Reading a file fails while this is set.
+extern bool platform_read_fails;
 
 #endif

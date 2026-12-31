@@ -1,6 +1,7 @@
 #include "failing.h"
 
 const char *real_platform_problem(void);
+long real_platform_read(PlatformFile *file, void *to, long len);
 PlatformFile *real_platform_create(const char *path);
 bool real_platform_write(PlatformFile *file, const void *from, long len);
 bool real_platform_close(PlatformFile *file);
@@ -10,6 +11,7 @@ bool real_platform_copy_details(const char *from, const char *to);
 
 long platform_fail_at;
 long platform_fail_count = 1;
+bool platform_read_fails;
 static bool last_was_made_to_fail;
 
 // Counts one step of saving, and says whether it is the one to fail.
@@ -38,6 +40,12 @@ const char *platform_problem(void)
 PlatformFile *platform_create(const char *path)
 {
     return made_to_fail() ? NULL : real_platform_create(path);
+}
+
+long platform_read(PlatformFile *file, void *to, long len)
+{
+    last_was_made_to_fail = platform_read_fails;
+    return platform_read_fails ? -1 : real_platform_read(file, to, len);
 }
 
 bool platform_write(PlatformFile *file, const void *from, long len)

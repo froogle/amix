@@ -10,7 +10,7 @@
 
 // ---- Indent style, worked out as Helix does
 
-#define MAX_GUESSED_INDENT 8
+#define MAX_GUESSED_INDENT 16
 #define LINES_TO_LOOK_AT 1000
 
 // The tabs or spaces the line starts with. 0 for a line with only blanks on it.
@@ -175,11 +175,14 @@ static bool find_free_name(const char *target, const char *kind, Buf *result)
         FileInfo info;
         snprintf(name, sizeof name, "amix-%s-%d", kind, i);
         buf_clear(result);
-        if (!platform_name_beside(target, name, result) || !platform_file_info(result->data, &info))
+        if (!platform_name_beside(target, name, result) || !platform_file_info(result->data, &info)) {
+            show_error("Not saved: %s", platform_problem());
             return false;
+        }
         if (!info.exists)
             return true;
     }
+    show_error("Not saved: every name from amix-%s-0 to 99 is taken here", kind);
     return false;
 }
 
@@ -290,8 +293,6 @@ static bool save_by_full_name(Document *doc, Buf *full_name, bool force)
     bool saved = false;
     if (find_free_name(target, "new", &new_file) && find_free_name(target, "old", &old_file))
         saved = write_document(doc, target, new_file.data, old_file.data);
-    else
-        show_error("Not saved: %s", platform_problem());
     if (saved) {
         saved_as(doc, full_name);
         FileInfo left_over;

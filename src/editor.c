@@ -95,7 +95,7 @@ int gutter_width(const View *view)
     if (ed.settings.line_numbers == LINE_NUMBERS_NONE)
         return 0;
     int digits = 3;
-    for (long lines = text_line_count(&view->doc->text) / 1000; lines > 0; lines /= 10)
+    for (long lines = (last_real_line(&view->doc->text) + 1) / 1000; lines > 0; lines /= 10)
         digits++;
     bool room_for_text = view->width >= digits + 2 + 10;
     return room_for_text ? digits + 2 : 0;
